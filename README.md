@@ -36,7 +36,7 @@ npm run dev
 
 - [x] Stage 0 — Bootstrap & Infraestrutura
 - [x] Stage 1 — Protocolo Compartilhado & Servidor PartyKit
-- [ ] Stage 2 — Catálogo de Assets (Props SVG + Mapas Iniciais)
+- [x] Stage 2 — Catálogo de Assets (Props SVG + Mapas Iniciais)
 - [ ] Stage 3 — Home, Lobby & Fluxo de Sala
 - [ ] Stage 4 — Canvas Interativo & Fase `HIDING`
 - [ ] Stage 5 — Fase `SEEKING`, Tempo Real & Áudio
