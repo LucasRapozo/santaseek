@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { GAME_CONSTANTS, type SystemEventCode } from "../shared/types";
 import { Header } from "./components/Header";
+import { HidingPhase } from "./components/HidingPhase";
 import { HomeScreen } from "./components/HomeScreen";
 import { LobbyScreen } from "./components/LobbyScreen";
 import { ToastContainer, type ToastItem, type ToastVariant } from "./components/ToastContainer";
@@ -102,7 +103,7 @@ function SantaSeekApp() {
     [pushToast]
   );
 
-  const { roomState, connectionStatus, playerId, actions, reconnect } =
+  const { roomState, connectionStatus, playerId, clockOffset, actions, reconnect } =
     useRoomConnection({
       roomCode,
       playerName: playerName.trim() || "Noel",
@@ -192,6 +193,14 @@ function SantaSeekApp() {
           }}
           onUpdateSettings={actions.updateSettings}
           onStartGame={actions.startGame}
+        />
+      ) : roomState.phase === "HIDING" ? (
+        <HidingPhase
+          roomState={roomState}
+          playerId={playerId}
+          clockOffset={clockOffset}
+          onSetPlacement={actions.setPlacement}
+          onConfirmPlacement={actions.confirmPlacement}
         />
       ) : (
         <main className="flex flex-1 items-center justify-center px-4 text-center">
