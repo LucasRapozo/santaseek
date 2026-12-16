@@ -8,6 +8,7 @@ import {
   Heart,
   Infinity as InfinityIcon,
   Megaphone,
+  Moon,
   Search,
   Snowflake,
   Sparkles,
@@ -67,6 +68,7 @@ export function SeekingPhase({
   const [isTargetingBlizzard, setIsTargetingBlizzard] = useState(false);
   const [reactionCooldownUntil, setReactionCooldownUntil] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [blackoutPlayed, setBlackoutPlayed] = useState(false);
 
   const { secondsLeft, progress } = useCountdown(
     roomState.phaseEndsAt,
@@ -123,6 +125,19 @@ export function SeekingPhase({
   }, [me?.blizzardUsed]);
 
   const isOnCooldown = isSeeker && cooldownRemainingMs > 0;
+  const isBlackoutActive =
+    roomState.settings.blackoutSeconds > 0 &&
+    secondsLeft > 0 &&
+    secondsLeft <= roomState.settings.blackoutSeconds;
+
+  useEffect(() => {
+    if (isBlackoutActive && !blackoutPlayed) {
+      setBlackoutPlayed(true);
+      soundEngine.playBlackoutStart();
+    } else if (!isBlackoutActive && blackoutPlayed) {
+      setBlackoutPlayed(false);
+    }
+  }, [isBlackoutActive, blackoutPlayed]);
   const cooldownPct = Math.min(
     100,
     Math.round((cooldownRemainingMs / GAME_CONSTANTS.MISS_COOLDOWN_MS) * 100)
@@ -310,6 +325,13 @@ export function SeekingPhase({
             <Clock className="h-3.5 w-3.5" />
             <span>{secondsLeft}s</span>
           </div>
+
+          {isBlackoutActive && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-gold-400/60 bg-pine-950/90 px-2.5 py-0.5 text-xs font-bold text-gold-300 shadow-[0_0_12px_rgba(232,184,91,0.35)]">
+              <Moon className="h-3 w-3 animate-pulse" />
+              <span>{t("seeking.blackoutActive")}</span>
+            </span>
+          )}
         </div>
 
         <div className="h-1 w-full overflow-hidden rounded-full bg-pine-800">
@@ -358,6 +380,7 @@ export function SeekingPhase({
           blizzards={roomState.activeBlizzards}
           taunts={recentTaunts}
           isSeekerView={isSeeker}
+          blackoutActive={isBlackoutActive}
           interactive={(isSeeker && !isOnCooldown) || isTargetingBlizzard}
           disabledCursor={isSeeker && isOnCooldown}
           onMapClick={handleMapClick}

@@ -15,6 +15,8 @@ export const GAME_CONSTANTS = {
   MIN_SEEKER_LIVES: 1,
   MAX_SEEKER_LIVES: 5,
   FINDS_PER_LIFE_RECOVERY: 5,
+  DEFAULT_BLACKOUT_SECONDS: 15,
+  MAX_BLACKOUT_SECONDS: 60,
   BLIZZARD_DURATION_MS: 5000,
   BLIZZARD_AREA_FRACTION: 0.1,
   MAX_ACTIVE_BLIZZARDS: 2,
@@ -46,6 +48,7 @@ export interface RoomSettings {
   seekerMode: SeekerMode;
   maxRounds: number;
   seekerLives: number | null;
+  blackoutSeconds: number;
 }
 
 export interface PlayerPublic {

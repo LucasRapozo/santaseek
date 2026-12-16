@@ -8,7 +8,7 @@ import {
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
 import { Check, Crown, Minus, Plus, RotateCcw, Snowflake, X } from "lucide-react";
 import { GAME_CONSTANTS, type ActiveBlizzard } from "../../shared/types";
-import type { MapDefinition } from "../data/maps";
+import { FALLBACK_LIGHT_POINTS, type MapDefinition } from "../data/maps";
 import { getPropById } from "../data/props";
 import type { SeekPingItem, TauntItem } from "../hooks/useRoomConnection";
 import { useI18n } from "../i18n/I18nContext";
@@ -41,6 +41,7 @@ interface InteractiveMapProps {
   blizzards?: ActiveBlizzard[];
   taunts?: TauntItem[];
   isSeekerView?: boolean;
+  blackoutActive?: boolean;
   interactive?: boolean;
   disabledCursor?: boolean;
   onMapClick?: (x: number, y: number) => void;
@@ -55,6 +56,7 @@ export function InteractiveMap({
   blizzards = [],
   taunts = [],
   isSeekerView = false,
+  blackoutActive = false,
   interactive = false,
   disabledCursor = false,
   onMapClick,
@@ -76,6 +78,33 @@ export function InteractiveMap({
     height: Math.round(800 / map.aspectRatio),
   });
   const [scale, setScale] = useState(1);
+  const [flashPos, setFlashPos] = useState<{ x: number; y: number }>({
+    x: 0.5,
+    y: 0.5,
+  });
+
+  const updateFlashlightFromClientPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const wrapper = imageWrapperRef.current;
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      const ny = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+      setFlashPos({ x: nx, y: ny });
+    },
+    []
+  );
+
+  const recenterFlashlight = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const cRect = container.getBoundingClientRect();
+    updateFlashlightFromClientPoint(
+      cRect.left + cRect.width / 2,
+      cRect.top + cRect.height / 2
+    );
+  }, [updateFlashlightFromClientPoint]);
 
   const updateStageSize = useCallback(() => {
     const el = containerRef.current;
@@ -173,6 +202,21 @@ export function InteractiveMap({
     pointerDownRef.current = null;
   };
 
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!blackoutActive) return;
+    if (activePointersRef.current.size <= 1) {
+      updateFlashlightFromClientPoint(e.clientX, e.clientY);
+    }
+  };
+
+  const lightPoints =
+    map.lightPoints && map.lightPoints.length > 0
+      ? map.lightPoints
+      : FALLBACK_LIGHT_POINTS;
+  const flashlightRadiusPx = Math.round(
+    145 / Math.max(0.9, Math.min(2.2, scale))
+  );
+
   const cursorClass = !interactive
     ? "cursor-grab active:cursor-grabbing"
     : disabledCursor
@@ -194,7 +238,12 @@ export function InteractiveMap({
         doubleClick={{ disabled: true }}
         wheel={{ step: 0.14 }}
         panning={{ velocityDisabled: false }}
-        onTransformed={(_ref, state) => setScale(state.scale)}
+        onTransformed={(_ref, state) => {
+          setScale(state.scale);
+          if (blackoutActive) {
+            recenterFlashlight();
+          }
+        }}
       >
         {({ zoomIn, zoomOut, resetTransform }) => (
           <>
@@ -211,6 +260,7 @@ export function InteractiveMap({
               <div
                 ref={imageWrapperRef}
                 onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerCancel}
                 style={{
@@ -322,6 +372,40 @@ export function InteractiveMap({
                       </div>
                     );
                   })}
+
+                  {/* Christmas Blackout Darkness & Flashlight */}
+                  {blackoutActive && (
+                    <>
+                      <div
+                        style={{
+                          background: `radial-gradient(circle ${flashlightRadiusPx}px at ${flashPos.x * 100}% ${flashPos.y * 100}%, rgba(3, 9, 7, 0) 0%, rgba(3, 9, 7, ${isSeekerView ? 0.25 : 0.08}) 48%, rgba(3, 9, 7, ${isSeekerView ? 0.94 : 0.45}) 100%)`,
+                        }}
+                        className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-700"
+                      />
+
+                      {/* Subtle Twinkling Map Light Points */}
+                      <div className="pointer-events-none absolute inset-0 z-25">
+                        {lightPoints.map((lp, idx) => {
+                          const sizePct = lp.radius ?? 1.25;
+                          const color = lp.color ?? "#fef08a";
+                          return (
+                            <span
+                              key={`${lp.x}-${lp.y}-${idx}`}
+                              style={{
+                                left: `${lp.x * 100}%`,
+                                top: `${lp.y * 100}%`,
+                                width: `${sizePct}%`,
+                                aspectRatio: "1 / 1",
+                                background: `radial-gradient(circle, ${color} 0%, transparent 72%)`,
+                                animationDelay: `${(idx % 7) * 0.35}s`,
+                              }}
+                              className="blackout-twinkle absolute rounded-full"
+                            />
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
 
                   {/* Live Seeker Click Pings */}
                   {pings.map((ping) => (

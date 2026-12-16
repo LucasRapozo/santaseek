@@ -135,6 +135,11 @@ class SoundEngine {
     });
   }
 
+  playBlackoutStart(): void {
+    this.playTone(220, 92, 0.45, "sine", 0.1, 0);
+    this.playTone(165, 74, 0.5, "triangle", 0.07, 0.06);
+  }
+
   playSantaLaugh(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;

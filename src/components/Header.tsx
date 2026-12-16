@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext";
 import { buildInviteUrl } from "../utils/roomCode";
+import { MusicPopover } from "./MusicPopover";
 
 interface HeaderProps {
   roomCode: string | null;
@@ -110,6 +111,8 @@ export function Header({
               </button>
             </div>
           )}
+
+          <MusicPopover />
 
           <button
             type="button"

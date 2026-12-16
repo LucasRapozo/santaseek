@@ -6,6 +6,7 @@ import {
   Crown,
   Heart,
   Map as MapIcon,
+  Moon,
   Play,
   Shuffle,
   Users,
@@ -34,6 +35,7 @@ const HIDING_DURATIONS = [20, 35, 50, 60];
 const SEEKING_DURATIONS = [60, 90, 120, 180];
 const ROUND_COUNTS = [0, 3, 5, 8, 10];
 const SEEKER_LIVES_OPTIONS: Array<number | null> = [1, 2, 3, 4, 5, null];
+const BLACKOUT_OPTIONS = [0, 10, 15, 20, 30];
 
 export function LobbyScreen({
   roomState,
@@ -427,6 +429,36 @@ export function LobbyScreen({
                         } disabled:cursor-default`}
                       >
                         {lives === null ? t("lobby.livesInfinite") : lives}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Christmas Blackout */}
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  <Moon className="h-3.5 w-3.5 text-gold-300" />
+                  <span>{t("lobby.blackoutTime")}</span>
+                </span>
+                <div className="mt-2 grid grid-cols-5 gap-2">
+                  {BLACKOUT_OPTIONS.map((sec) => {
+                    const active = roomState.settings.blackoutSeconds === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          onUpdateSettings({ blackoutSeconds: sec })
+                        }
+                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {sec === 0 ? t("lobby.blackoutOff") : `${sec}s`}
                       </button>
                     );
                   })}

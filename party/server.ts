@@ -96,6 +96,7 @@ export class SantaSeekServer extends Server<Env> {
     seekerMode: "sequential",
     maxRounds: 0,
     seekerLives: GAME_CONSTANTS.DEFAULT_SEEKER_LIVES,
+    blackoutSeconds: GAME_CONSTANTS.DEFAULT_BLACKOUT_SECONDS,
   };
 
   onRequest(req: Request): Response {
@@ -397,6 +398,14 @@ export class SantaSeekServer extends Server<Env> {
           GAME_CONSTANTS.MIN_SEEKER_LIVES,
           GAME_CONSTANTS.MAX_SEEKER_LIVES
         )
+      );
+    }
+    if (
+      typeof patch.blackoutSeconds === "number" &&
+      Number.isFinite(patch.blackoutSeconds)
+    ) {
+      this.settings.blackoutSeconds = Math.round(
+        clamp(patch.blackoutSeconds, 0, GAME_CONSTANTS.MAX_BLACKOUT_SECONDS)
       );
     }
 
