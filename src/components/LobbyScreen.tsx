@@ -120,7 +120,7 @@ export function LobbyScreen({
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-3 py-5 sm:px-5 sm:py-6">
       {/* Top Invite Banner */}
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold-400/25 bg-pine-900/85 px-5 py-4 shadow-xl backdrop-blur-md">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold-400/25 bg-pine-900/95 px-5 py-4 shadow-xl md:bg-pine-900/85 md:backdrop-blur-md">
         <div>
           <span className="text-xs font-semibold tracking-wider text-gold-300/85 uppercase">
             {t("lobby.roomCode")}
@@ -155,7 +155,7 @@ export function LobbyScreen({
         {/* Left Column: Prop Picker + Players List */}
         <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
           {/* Prop Picker */}
-          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/95 p-5 shadow-xl md:bg-pine-900/80 md:backdrop-blur-md">
             <h2 className="font-display text-lg font-bold text-snow-50">
               {t("lobby.chooseProp")}
             </h2>
@@ -206,7 +206,7 @@ export function LobbyScreen({
           </section>
 
           {/* Players List */}
-          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/95 p-5 shadow-xl md:bg-pine-900/80 md:backdrop-blur-md">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-snow-50">
                 <Users className="h-4.5 w-4.5 text-gold-300" />
@@ -282,7 +282,7 @@ export function LobbyScreen({
 
         {/* Right Column: Match Settings + Start */}
         <aside className="flex min-w-0 flex-col gap-5 lg:col-span-5">
-          <section className="flex flex-1 flex-col justify-between gap-5 rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
+          <section className="flex flex-1 flex-col justify-between gap-5 rounded-2xl border border-snow-50/12 bg-pine-900/95 p-5 shadow-xl md:bg-pine-900/80 md:backdrop-blur-md">
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold text-snow-50">

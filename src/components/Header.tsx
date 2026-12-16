@@ -58,7 +58,7 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-gold-400/15 bg-pine-950/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-gold-400/15 bg-pine-950/95 md:bg-pine-950/85 md:backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-1.5 px-2 sm:gap-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-400/40 bg-crimson-500/20 text-gold-300 shadow-inner">

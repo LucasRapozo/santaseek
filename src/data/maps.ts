@@ -1,10 +1,13 @@
 /**
  * Extensible Map Catalog for SantaSeek.
  *
- * To add your own custom illustrated map (PNG, WebP, JPG, or SVG):
+ * Built-in procedural maps combine a 16:9 base scene, modular object sprites,
+ * and 108 color-varied vector decoys deterministically from `(mapId, mapSeed)`.
+ *
+ * To add your own custom static illustrated map (PNG, WebP, JPG, or SVG):
  * 1. Drop the image file into `public/maps/` (e.g. `public/maps/my-waldo-map.webp`).
- * 2. Append a new MapDefinition entry to `MAPS` below with the exact
- *    `aspectRatio` (imageWidth / imageHeight) so server hit detection stays accurate.
+ * 2. Append a new MapDefinition entry to `MAPS` below without `procedural: true`
+ *    and specify the exact `aspectRatio` (imageWidth / imageHeight).
  * 3. Optionally define `lightPoints` for subtle twinkling lights during Christmas Blackout mode.
  */
 export interface MapLightPoint {
@@ -28,6 +31,7 @@ export interface MapDefinition {
   aspectRatio: number;
   difficulty: "easy" | "medium" | "hard";
   author?: string;
+  procedural?: boolean;
   lightPoints?: MapLightPoint[];
 }
 
@@ -52,43 +56,19 @@ export const MAPS: MapDefinition[] = [
       en: "Bustling Christmas Village",
     },
     description: {
-      pt: "Chalés nevados, lago congelado, feira natalina, dezenas de pinheiros e moradores em festa.",
-      en: "Snowy cottages, frozen skating pond, holiday stalls, evergreen woods, and festive villagers.",
+      pt: "Chalés nevados, pista de gelo, barracas de feira, trenós e pinheiros iluminados gerados a cada rodada.",
+      en: "Snowy cottages, skating rink, holiday market stalls, sleighs, and illuminated trees procedurally arranged each round.",
     },
-    imageUrl: "/maps/christmas-village.svg",
-    aspectRatio: 1.6,
+    imageUrl: "/maps/bases/village.webp",
+    aspectRatio: 16 / 9,
     difficulty: "medium",
     author: "SantaSeek Studio",
+    procedural: true,
     lightPoints: [
-      // Moon glow
-      { x: 0.869, y: 0.078, color: "#fef9c3", radius: 1.9 },
-      // Streetlamps
-      { x: 0.091, y: 0.455, color: "#fef08a", radius: 1.35 },
-      { x: 0.225, y: 0.45, color: "#fef08a", radius: 1.35 },
-      { x: 0.403, y: 0.455, color: "#fef08a", radius: 1.35 },
-      { x: 0.569, y: 0.435, color: "#fef08a", radius: 1.35 },
-      { x: 0.731, y: 0.44, color: "#fef08a", radius: 1.35 },
-      { x: 0.909, y: 0.47, color: "#fef08a", radius: 1.35 },
-      { x: 0.475, y: 0.585, color: "#fef08a", radius: 1.35 },
-      { x: 0.497, y: 0.76, color: "#fef08a", radius: 1.35 },
-      { x: 0.784, y: 0.615, color: "#fef08a", radius: 1.35 },
-      { x: 0.191, y: 0.725, color: "#fef08a", radius: 1.35 },
-      // Grand Square Christmas Tree star + subtle fairy lights
-      { x: 0.497, y: 0.331, color: "#fbbf24", radius: 1.55 },
-      { x: 0.488, y: 0.395, color: "#f87171", radius: 0.95 },
-      { x: 0.506, y: 0.425, color: "#60a5fa", radius: 0.95 },
-      { x: 0.481, y: 0.452, color: "#fbbf24", radius: 0.95 },
-      { x: 0.514, y: 0.46, color: "#34d399", radius: 0.95 },
-      // Warm cottage windows
-      { x: 0.056, y: 0.281, color: "#fde047", radius: 1.15 },
-      { x: 0.261, y: 0.296, color: "#fde047", radius: 1.15 },
-      { x: 0.386, y: 0.266, color: "#fde047", radius: 1.15 },
-      { x: 0.566, y: 0.262, color: "#fde047", radius: 1.15 },
-      { x: 0.796, y: 0.266, color: "#fde047", radius: 1.15 },
-      { x: 0.062, y: 0.642, color: "#fde047", radius: 1.15 },
-      { x: 0.873, y: 0.622, color: "#fde047", radius: 1.15 },
-      { x: 0.078, y: 0.856, color: "#fde047", radius: 1.15 },
-      { x: 0.877, y: 0.856, color: "#fde047", radius: 1.15 },
+      { x: 0.869, y: 0.088, color: "#fef9c3", radius: 1.85 },
+      { x: 0.22, y: 0.44, color: "#fef08a", radius: 1.35 },
+      { x: 0.5, y: 0.46, color: "#fde047", radius: 1.45 },
+      { x: 0.78, y: 0.44, color: "#fef08a", radius: 1.35 },
     ],
   },
   {
@@ -98,40 +78,42 @@ export const MAPS: MapDefinition[] = [
       en: "Santa's Workshop",
     },
     description: {
-      pt: "Esteiras de brinquedos, prateleiras lotadas, duendes trabalhando e pilhas de presentes coloridos.",
-      en: "Toy conveyor belts, packed shelves, busy elves, cozy hearth, and mounds of colorful gifts.",
+      pt: "Lareira acolhedora, estantes de brinquedos, esteiras rolantes, bancadas e caixas de presentes.",
+      en: "Cozy fireplace hearth, packed toy shelves, conveyor belts, workbenches, and gift crates.",
     },
-    imageUrl: "/maps/santa-workshop.svg",
-    aspectRatio: 1.6,
+    imageUrl: "/maps/bases/workshop.webp",
+    aspectRatio: 16 / 9,
+    difficulty: "medium",
+    author: "SantaSeek Studio",
+    procedural: true,
+    lightPoints: [
+      { x: 0.5, y: 0.225, color: "#fb923c", radius: 2.0 },
+      { x: 0.12, y: 0.032, color: "#fbbf24", radius: 1.1 },
+      { x: 0.35, y: 0.034, color: "#f87171", radius: 1.1 },
+      { x: 0.65, y: 0.034, color: "#60a5fa", radius: 1.1 },
+      { x: 0.88, y: 0.032, color: "#fbbf24", radius: 1.1 },
+    ],
+  },
+  {
+    id: "polar-station",
+    name: {
+      pt: "Estação do Expresso Polar",
+      en: "Polar Express Station",
+    },
+    description: {
+      pt: "Aurora boreal nos céus, locomotiva e vagões nos trilhos, relógio da estação, quiosques de chocolate e pinheiros.",
+      en: "Northern lights above a snow-kissed locomotive and carriages, station clock, hot cocoa kiosks, and festive pines.",
+    },
+    imageUrl: "/maps/bases/polar-station.webp",
+    aspectRatio: 16 / 9,
     difficulty: "hard",
     author: "SantaSeek Studio",
+    procedural: true,
     lightPoints: [
-      // Grand hearth firelight
-      { x: 0.5, y: 0.345, color: "#fb923c", radius: 1.9 },
-      // Flanking Christmas tree stars & ornaments
-      { x: 0.397, y: 0.295, color: "#fbbf24", radius: 1.4 },
-      { x: 0.603, y: 0.295, color: "#fbbf24", radius: 1.4 },
-      { x: 0.39, y: 0.335, color: "#f87171", radius: 0.9 },
-      { x: 0.405, y: 0.352, color: "#fde047", radius: 0.9 },
-      { x: 0.595, y: 0.335, color: "#60a5fa", radius: 0.9 },
-      { x: 0.612, y: 0.352, color: "#fde047", radius: 0.9 },
-      // Ceiling garland fairy lights
-      { x: 0.05, y: 0.032, color: "#fbbf24", radius: 1.05 },
-      { x: 0.15, y: 0.036, color: "#f87171", radius: 1.05 },
-      { x: 0.25, y: 0.032, color: "#60a5fa", radius: 1.05 },
-      { x: 0.35, y: 0.036, color: "#fbbf24", radius: 1.05 },
-      { x: 0.45, y: 0.032, color: "#f87171", radius: 1.05 },
-      { x: 0.55, y: 0.032, color: "#60a5fa", radius: 1.05 },
-      { x: 0.65, y: 0.036, color: "#fbbf24", radius: 1.05 },
-      { x: 0.75, y: 0.032, color: "#f87171", radius: 1.05 },
-      { x: 0.85, y: 0.036, color: "#60a5fa", radius: 1.05 },
-      { x: 0.95, y: 0.032, color: "#fbbf24", radius: 1.05 },
-      // Workbench & desk accents
-      { x: 0.115, y: 0.46, color: "#fde047", radius: 1.0 },
-      { x: 0.285, y: 0.46, color: "#fde047", radius: 1.0 },
-      { x: 0.71, y: 0.46, color: "#fde047", radius: 1.0 },
-      { x: 0.885, y: 0.46, color: "#fde047", radius: 1.0 },
-      { x: 0.466, y: 0.823, color: "#fbbf24", radius: 1.15 },
+      { x: 0.24, y: 0.42, color: "#fef08a", radius: 1.35 },
+      { x: 0.5, y: 0.42, color: "#fde047", radius: 1.35 },
+      { x: 0.76, y: 0.42, color: "#fef08a", radius: 1.35 },
+      { x: 0.5, y: 0.7, color: "#fbbf24", radius: 1.25 },
     ],
   },
 ];

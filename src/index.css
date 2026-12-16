@@ -182,6 +182,36 @@
   }
 }
 
+@keyframes blizzard-spin-cw {
+  0% {
+    transform: rotate(0deg) scale(0.97);
+    opacity: 0.9;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) scale(0.97);
+    opacity: 0.9;
+  }
+}
+
+@keyframes blizzard-spin-ccw {
+  0% {
+    transform: rotate(360deg) scale(1.03);
+    opacity: 0.88;
+  }
+  50% {
+    transform: rotate(180deg) scale(0.95);
+    opacity: 0.98;
+  }
+  100% {
+    transform: rotate(0deg) scale(1.03);
+    opacity: 0.88;
+  }
+}
+
 @keyframes blackout-twinkle-pulse {
   0%,
   100% {
@@ -208,6 +238,18 @@
 
 .blizzard-cloud-b {
   animation: blizzard-cloud-drift 3.8s ease-in-out infinite;
+}
+
+.blizzard-vortex-cw {
+  animation: blizzard-spin-cw 10s linear infinite;
+}
+
+.blizzard-vortex-ccw {
+  animation: blizzard-spin-ccw 7.2s linear infinite;
+}
+
+.blizzard-vortex-inner {
+  animation: blizzard-spin-cw 5.4s linear infinite;
 }
 
 .blizzard-gust {
@@ -241,6 +283,15 @@
 
 .reaction-float {
   animation: reaction-float-up 3.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.app-bg-gradient {
+  background-color: var(--color-pine-950);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(22, 52, 42, 0.72), transparent 70%),
+    radial-gradient(ellipse 65% 45% at 90% 95%, rgba(200, 55, 55, 0.14), transparent 70%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
 .blackout-twinkle {

@@ -73,7 +73,7 @@ export function RoundResultsPhase({
   if (!results) return null;
 
   const resultsFullscreenOverlay = (
-    <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2.5 rounded-xl border border-gold-400/30 bg-pine-950/85 px-3 py-1.5 text-xs font-semibold shadow-xl backdrop-blur-md sm:top-3 sm:left-3">
+    <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2.5 rounded-xl border border-gold-400/30 bg-pine-950/95 px-3 py-1.5 text-xs font-semibold shadow-xl md:bg-pine-950/85 md:backdrop-blur-md sm:top-3 sm:left-3">
       <span className="rounded-full border border-gold-400/40 bg-gold-400/15 px-2 py-0.5 text-[11px] font-bold text-gold-300">
         {t("results.roundOver", { round: results.roundNumber })}
       </span>
@@ -94,7 +94,7 @@ export function RoundResultsPhase({
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:px-5">
       {/* Header Summary Banner */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-400/35 bg-gradient-to-r from-pine-900/95 via-pine-900/85 to-crimson-500/15 px-5 py-4 shadow-xl backdrop-blur-md">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-400/35 bg-pine-900/95 px-5 py-4 shadow-xl md:bg-gradient-to-r md:from-pine-900/95 md:via-pine-900/85 md:to-crimson-500/15 md:backdrop-blur-md">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-gold-400/40 bg-gold-400/15 px-2.5 py-0.5 text-xs font-bold text-gold-300">
@@ -144,13 +144,14 @@ export function RoundResultsPhase({
         <section className="relative h-[44dvh] min-h-[260px] min-w-0 sm:h-[480px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
           <InteractiveMap
             map={map}
+            mapSeed={roomState.mapSeed}
             placements={renderPlacements}
             enableFullscreen
             fullscreenOverlay={resultsFullscreenOverlay}
           />
 
           {/* Map Legend */}
-          <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-3 rounded-xl border border-snow-50/15 bg-pine-950/85 px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md">
+          <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-3 rounded-xl border border-snow-50/15 bg-pine-950/95 px-3 py-1.5 text-[11px] font-semibold md:bg-pine-950/85 md:backdrop-blur-md">
             <span className="flex items-center gap-1.5 text-gold-300">
               <span className="h-2.5 w-2.5 rounded-full bg-gold-400 shadow-[0_0_8px_rgba(232,184,91,0.9)]" />
               {t("results.legendSurvived")}
@@ -192,7 +193,7 @@ export function RoundResultsPhase({
 
           {/* Round Scores */}
           <section
-            className={`rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md ${
+            className={`rounded-2xl border border-snow-50/12 bg-pine-900/95 p-4 shadow-xl md:bg-pine-900/85 md:backdrop-blur-md ${
               mobileTab === "round" ? "block" : "hidden lg:block"
             }`}
           >
@@ -292,7 +293,7 @@ export function RoundResultsPhase({
 
           {/* Overall Leaderboard */}
           <section
-            className={`flex-1 rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md ${
+            className={`flex-1 rounded-2xl border border-snow-50/12 bg-pine-900/95 p-4 shadow-xl md:bg-pine-900/85 md:backdrop-blur-md ${
               mobileTab === "standings" ? "block" : "hidden lg:block"
             }`}
           >
@@ -345,7 +346,7 @@ export function RoundResultsPhase({
           </section>
 
           {/* Host Controls */}
-          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/90 p-4 shadow-xl backdrop-blur-md">
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/95 p-4 shadow-xl md:bg-pine-900/90 md:backdrop-blur-md">
             {isHost ? (
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 {results.isMatchComplete ? (

@@ -79,7 +79,7 @@ export function HomeScreen({
       {externalError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-crimson-400/50 bg-crimson-500/20 px-4 py-3 text-sm font-semibold text-crimson-100 shadow-lg backdrop-blur-md"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-crimson-400/50 bg-crimson-950/95 px-4 py-3 text-sm font-semibold text-crimson-100 shadow-lg md:bg-crimson-500/20 md:backdrop-blur-md"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-crimson-300" />
@@ -99,9 +99,9 @@ export function HomeScreen({
       )}
 
       {/* Hero Section */}
-      <section className="relative min-w-0 overflow-hidden rounded-3xl border border-gold-400/25 bg-gradient-to-br from-pine-900/95 via-pine-900/80 to-pine-800/90 p-6 shadow-2xl backdrop-blur-md sm:p-8">
-        <div className="pointer-events-none absolute -top-20 -right-20 h-60 w-60 rounded-full bg-crimson-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-20 h-60 w-60 rounded-full bg-gold-400/10 blur-3xl" />
+      <section className="relative min-w-0 overflow-hidden rounded-3xl border border-gold-400/25 bg-pine-900/95 p-6 shadow-2xl md:bg-gradient-to-br md:from-pine-900/95 md:via-pine-900/80 md:to-pine-800/90 md:backdrop-blur-md sm:p-8">
+        <div className="pointer-events-none absolute -top-20 -right-20 hidden h-60 w-60 rounded-full bg-crimson-500/15 blur-3xl md:block" />
+        <div className="pointer-events-none absolute -bottom-24 -left-20 hidden h-60 w-60 rounded-full bg-gold-400/10 blur-3xl md:block" />
 
         <div className="relative flex flex-col gap-5">
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-1 text-xs font-semibold text-gold-300">
@@ -153,7 +153,7 @@ export function HomeScreen({
       {/* Profile + Actions Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Player Profile Card */}
-        <section className="min-w-0 rounded-3xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md lg:col-span-6 sm:p-6">
+        <section className="min-w-0 rounded-3xl border border-snow-50/12 bg-pine-900/95 p-5 shadow-xl md:bg-pine-900/80 md:backdrop-blur-md lg:col-span-6 sm:p-6">
           <h2 className="font-display text-xl font-bold text-snow-50">
             {t("home.profileTitle")}
           </h2>
@@ -220,7 +220,7 @@ export function HomeScreen({
         {/* Room Actions Column */}
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-6">
           {initialInviteCode && (
-            <section className="rounded-3xl border border-gold-400/50 bg-gradient-to-r from-crimson-500/20 to-gold-400/15 p-5 shadow-xl backdrop-blur-md">
+            <section className="rounded-3xl border border-gold-400/50 bg-pine-900/95 p-5 shadow-xl md:bg-gradient-to-r md:from-crimson-500/20 md:to-gold-400/15 md:backdrop-blur-md">
               <p className="text-sm font-semibold text-gold-300">
                 {t("home.joinInvitedTitle", { code: initialInviteCode })}
               </p>
@@ -238,7 +238,7 @@ export function HomeScreen({
             </section>
           )}
 
-          <section className="rounded-3xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md sm:p-6">
+          <section className="rounded-3xl border border-snow-50/12 bg-pine-900/95 p-5 shadow-xl md:bg-pine-900/80 md:backdrop-blur-md sm:p-6">
             <h2 className="font-display text-xl font-bold text-snow-50">
               {t("home.createTitle")}
             </h2>
@@ -255,7 +255,7 @@ export function HomeScreen({
             </button>
           </section>
 
-          <section className="rounded-3xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md sm:p-6">
+          <section className="rounded-3xl border border-snow-50/12 bg-pine-900/95 p-5 shadow-xl md:bg-pine-900/80 md:backdrop-blur-md sm:p-6">
             <h2 className="font-display text-xl font-bold text-snow-50">
               {t("home.joinTitle")}
             </h2>

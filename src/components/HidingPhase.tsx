@@ -78,7 +78,7 @@ export function HidingPhase({
 
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-8">
-        <div className="w-full rounded-3xl border border-crimson-400/35 bg-gradient-to-b from-pine-900/95 to-pine-950/95 p-7 text-center shadow-2xl backdrop-blur-md sm:p-10">
+        <div className="w-full rounded-3xl border border-crimson-400/35 bg-pine-900/95 p-7 text-center shadow-2xl md:bg-gradient-to-b md:from-pine-900/95 md:to-pine-950/95 md:backdrop-blur-md sm:p-10">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-crimson-400/45 bg-crimson-500/15 text-crimson-300 shadow-lg">
             <EyeOff className="h-10 w-10 animate-pulse" />
           </div>
@@ -133,7 +133,7 @@ export function HidingPhase({
   if (!isActiveHider) {
     return (
       <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-8 text-center">
-        <div className="w-full rounded-3xl border border-gold-400/25 bg-pine-900/85 p-7 shadow-xl backdrop-blur-md">
+        <div className="w-full rounded-3xl border border-gold-400/25 bg-pine-900/95 p-7 shadow-xl md:bg-pine-900/85 md:backdrop-blur-md">
           <h1 className="font-display text-2xl font-bold text-snow-50">
             {t("hiding.lateJoinerTitle")}
           </h1>
@@ -209,7 +209,7 @@ export function HidingPhase({
 
   const hidingFullscreenOverlay = (
     <>
-      <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2 rounded-xl border border-gold-400/25 bg-pine-950/80 px-3 py-1.5 text-xs font-semibold shadow-xl backdrop-blur-md sm:top-3 sm:left-3">
+      <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2 rounded-xl border border-gold-400/25 bg-pine-950/95 px-3 py-1.5 text-xs font-semibold shadow-xl md:bg-pine-950/80 md:backdrop-blur-md sm:top-3 sm:left-3">
         <span className="flex items-center gap-1 text-snow-50/85">
           <Users className="h-3.5 w-3.5 text-gold-300" />
           {t("hiding.readyCount", {
@@ -230,12 +230,12 @@ export function HidingPhase({
       </div>
 
       {!myServerPlacement && (
-        <div className="pointer-events-none absolute top-14 left-1/2 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/90 px-3.5 py-1 text-center text-xs font-semibold text-gold-300 shadow-lg backdrop-blur-md">
+        <div className="pointer-events-none absolute top-14 left-1/2 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/95 px-3.5 py-1 text-center text-xs font-semibold text-gold-300 shadow-lg md:bg-pine-950/90 md:backdrop-blur-md">
           {t("hiding.clickToPlace")}
         </div>
       )}
 
-      <div className="pointer-events-auto absolute right-2.5 bottom-16 left-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/15 bg-pine-950/85 px-3 py-2 shadow-xl backdrop-blur-md sm:right-auto sm:bottom-3 sm:left-3 sm:max-w-[calc(100%-16.5rem)]">
+      <div className="pointer-events-auto absolute right-2.5 bottom-16 left-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/15 bg-pine-950/95 px-3 py-2 shadow-xl md:bg-pine-950/85 md:backdrop-blur-md sm:right-auto sm:bottom-3 sm:left-3 sm:max-w-[calc(100%-16.5rem)]">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-400/35 bg-pine-900 p-1">
             <img
@@ -292,7 +292,7 @@ export function HidingPhase({
   return (
     <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2 px-2.5 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
       {/* Top HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/85 px-3 py-2 shadow-lg backdrop-blur-md sm:px-4 sm:py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/95 px-3 py-2 shadow-lg md:bg-pine-900/85 md:backdrop-blur-md sm:px-4 sm:py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
             {t("hiding.phaseTitle")}
@@ -341,6 +341,7 @@ export function HidingPhase({
       <div className="relative min-h-0 flex-1">
         <InteractiveMap
           map={map}
+          mapSeed={roomState.mapSeed}
           placements={renderPlacements}
           interactive={!isConfirmed}
           enableFullscreen
@@ -349,14 +350,14 @@ export function HidingPhase({
         />
 
         {!myServerPlacement && (
-          <div className="pointer-events-none absolute top-3 left-1/2 z-20 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/90 px-3.5 py-1.5 text-center text-xs font-semibold text-gold-300 shadow-lg backdrop-blur-md">
+          <div className="pointer-events-none absolute top-3 left-1/2 z-20 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/95 px-3.5 py-1.5 text-center text-xs font-semibold text-gold-300 shadow-lg md:bg-pine-950/90 md:backdrop-blur-md">
             {t("hiding.clickToPlace")}
           </div>
         )}
       </div>
 
       {/* Bottom Floating Control Dock */}
-      <div className="flex min-w-0 max-w-full flex-col gap-2.5 rounded-2xl border border-snow-50/15 bg-pine-900/90 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 max-w-full flex-col gap-2.5 rounded-2xl border border-snow-50/15 bg-pine-900/95 px-3.5 py-2.5 shadow-xl md:bg-pine-900/90 md:backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-400/35 bg-pine-950/75 p-1.5">

@@ -31,7 +31,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm shadow-xl backdrop-blur-md transition-all ${VARIANT_STYLES[toast.variant]}`}
+          className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm shadow-xl transition-all md:backdrop-blur-md ${VARIANT_STYLES[toast.variant]}`}
         >
           <span className="mt-0.5 shrink-0">
             {toast.variant === "hit" && (

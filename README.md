@@ -8,14 +8,15 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
 
 ## Principais Funcionalidades
 
-- **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`), botão para copiar o código ou link de convite (`?room=NOEL42`), sem necessidade de login ou banco de dados.
+- **Mapas Procedurais por Seed & 108 Sósias Vetoriais (`mapSeed`):** **3 cenários `16:9` (`1920x1080`)** — *Vila Natalina Movimentada*, *Oficina do Papai Noel* e *Estação do Expresso Polar* — compostos em `<canvas>` offscreen a partir de 10 layouts estruturais por mapa, Y-Sorting 2.5D, iluminação dinâmica (`lightPoints`) e **108 sósias SVG** (`9` paletas alternativas para cada um dos `12` props jogáveis).
+- **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`), bloqueio de salas inexistentes, botão para copiar o código ou link de convite (`?room=NOEL42`), modo **Tela Cheia** durante a partida e zero dependência de login ou banco de dados.
 - **Servidor Autoritativo em Cloudflare Durable Objects (`partyserver`):** Estado isolado por sala com filtragem por jogador (bloqueio total na fase `HIDING` e anonimização dos props na fase `SEEKING`), detecção de acerto e cooldown de `1s` validados no servidor.
 - **Vidas do Caçador & Recuperação (`seekerLives`):** Configurável no Lobby (`1` a `5`, padrão `3`, ou `∞`). Cliques errados consomem `1` vida (encerrando a rodada ao chegar a `0`), enquanto cada **5 acertos** na rodada recuperam `+1` vida até o máximo configurado.
 - **Habilidades dos Escondidos & Reações Ao Vivo:**
-  - **Nevasca (`CAST_BLIZZARD`):** `1` uso por Hider por rodada (máximo `2` simultâneas na sala, `5s` de duração cobrindo `~8%` do mapa), obstruindo a visão do Caçador.
-  - **Provocação `"HO! HO! HO!"` (`TRIGGER_TAUNT`):** Exclusiva para escondidos ainda não achados (cooldown `20s`), dispara uma risada do Papai Noel e textos em cone saindo de um ponto sorteado no servidor dentro de `8%` de raio (sem vazar a posição exata), rendendo `+25 pts` de bônus se sobreviver.
+  - **Nevasca (`CAST_BLIZZARD`):** `1` uso por Hider por rodada (máximo `2` simultâneas na sala, `5s` de duração cobrindo `~8%` do mapa) com textura em múltiplas camadas rodopiantes obstruindo a visão do Caçador.
+  - **Provocação `"HO! HO! HO!"` (`TRIGGER_TAUNT`):** Exclusiva para escondidos ainda não achados (cooldown `5s`), dispara risada do Papai Noel e animação `"HO!"` empilhada saindo de um ponto sorteado no servidor dentro de `8%` de raio (sem vazar a posição exata), rendendo `+25 pts` uma vez por rodada se sobreviver.
   - **Reações Ao Vivo:** Barra rápida de emojis (`😂`, `😱`, `🥶`, `👀`, `🎄`, `🔥`) com rate-limit de `1.5s` flutuando na tela para todos.
-- **Apagão de Natal (`blackoutSeconds`):** Nos últimos `N` segundos da fase `SEEKING` (padrão `15s`, customizável até `60s` ou `0` para desativar), o mapa escurece com uma lanterna suave no cursor/toque e luzes natalinas cintilantes sutis nos `lightPoints` do mapa.
+- **Apagão de Natal (`blackoutSeconds`):** Nos últimos `N` segundos da fase `SEEKING` (padrão `15s`, customizável até `60s` ou `0` para desativar), o mapa escurece com lanterna suave e pontos de luz cintilantes calculados dinamicamente para os objetos daquela rodada.
 - **Música de Natal Independente & SFX Web Audio:** Player discreto no Header com `3` faixas natalinas (`preload="none"` para não baixar áudio antes do play + fallback automático em Web Audio API) separado dos efeitos sonoros.
 - **Responsivo para Desktop & Mobile (`360px`+):** Suporte a gestos touch (pinça, arraste e tap sem falsos cliques), gaveta retrátil de alvos no mobile e botões com área mínima de toque de `44x44px`.
 
@@ -160,8 +161,8 @@ Para usar outras faixas natalinas, basta substituir os arquivos `.mp3` mantendo 
 
 ### 4. Textura Customizada da Nevasca (Opcional)
 
-- Se quiser substituir as nuvens em CSS/SVG da habilidade **Nevasca** por uma arte própria com fundo transparente, salve o arquivo em `public/effects/blizzard-cloud.png`.
-- O componente [`InteractiveMap.tsx`](src/components/InteractiveMap.tsx) detecta automaticamente a presença dessa textura e renderiza várias nuvens sobrepostas flutuando e rotacionando na área afetada, mantendo fallback automático para o visual padrão caso o arquivo não exista.
+- O efeito visual da habilidade **Nevasca** usa automaticamente `/effects/blizzard-cloud.webp` (com fallback para `/effects/blizzard-cloud.png` ou CSS/SVG) renderizado em camadas concêntricas girando suavemente em sentidos opostos.
+- Para personalizar a arte do vórtice, basta substituir os arquivos em `public/effects/blizzard-cloud.webp` ou `public/effects/blizzard-cloud.png` mantendo fundo transparente.
 
 ---
 
@@ -202,17 +203,20 @@ santaseek/
 ├── shared/
 │   └── types.ts               # Tipos, constantes e mensagens compartilhadas
 ├── public/
-│   ├── audio/                 # 3 faixas natalinas .mp3 (carregadas sob demanda)
-│   ├── maps/                  # Mapas ilustrados (.svg / .png / .webp)
-│   └── props/                 # 12 props natalinos em SVG vetorial
+│   ├── audio/                 # Faixas natalinas e SFX em .mp3 (carregadas sob demanda)
+│   ├── effects/               # Texturas da nevasca (/effects/blizzard-cloud.webp / .png)
+│   ├── maps/
+│   │   ├── bases/             # Fundos base 16:9 (village, workshop, polar-station)
+│   │   └── objects/           # Sprites modulares recortados por cenário
+│   └── props/                 # 12 props natalinos em SVG vetorial (base para 108 sósias)
 ├── scripts/
 │   └── generate-maps.mjs      # Gerador determinístico dos mapas SVG iniciais
 ├── src/
 │   ├── components/            # Telas e overlays (Home, Lobby, InteractiveMap, Hiding, Seeking, Results, MusicPopover, FloatingReactions)
 │   ├── data/                  # Catálogo extensível de mapas (maps.ts) e props (props.ts)
-│   ├── hooks/                 # useRoomConnection.ts e useCountdown.ts
+│   ├── hooks/                 # useRoomConnection.ts, useCountdown.ts e useProceduralMap.ts
 │   ├── i18n/                  # Dicionário PT-BR / EN e contexto React
-│   ├── utils/                 # Código de sala, SFX (sound.ts) e player musical (music.ts)
+│   ├── utils/                 # decoys, layouts/renderer procedural, código de sala e áudio
 │   ├── App.tsx
 │   └── index.css
 ├── .env.example

@@ -47,7 +47,7 @@ export function MusicPopover() {
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-gold-400/30 bg-pine-950/95 p-3.5 shadow-2xl backdrop-blur-md sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-76">
+        <div className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-gold-400/30 bg-pine-950/98 p-3.5 shadow-2xl md:bg-pine-950/95 md:backdrop-blur-md sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-76">
           <div className="flex items-center justify-between gap-2">
             <span className="font-display text-sm font-bold text-snow-50">
               {t("music.title")}

@@ -18,7 +18,7 @@ export function ConnectionBanner({
   }
 
   return (
-    <div className="border-b border-amber-400/35 bg-amber-950/85 px-4 py-2 text-xs text-amber-100 backdrop-blur-md">
+    <div className="border-b border-amber-400/35 bg-amber-950/95 px-4 py-2 text-xs text-amber-100 md:bg-amber-950/85 md:backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-semibold">
           {status === "reconnecting" ? (

@@ -21,6 +21,7 @@ import {
 import { GAME_CONSTANTS, type ActiveBlizzard } from "../../shared/types";
 import { FALLBACK_LIGHT_POINTS, type MapDefinition } from "../data/maps";
 import { getPropById } from "../data/props";
+import { useProceduralMap } from "../hooks/useProceduralMap";
 import type { SeekPingItem, TauntItem } from "../hooks/useRoomConnection";
 import { useI18n } from "../i18n/I18nContext";
 
@@ -47,6 +48,7 @@ export interface RenderPlacement {
 
 interface InteractiveMapProps {
   map: MapDefinition;
+  mapSeed?: number;
   placements: RenderPlacement[];
   pings?: SeekPingItem[];
   blizzards?: ActiveBlizzard[];
@@ -63,34 +65,47 @@ interface InteractiveMapProps {
 const DRAG_THRESHOLD_MOUSE_PX = 6;
 const DRAG_THRESHOLD_TOUCH_PX = 8;
 
-type BlizzardTextureStatus = "idle" | "loading" | "available" | "unavailable";
+const BLIZZARD_TEXTURE_CANDIDATES = [
+  "/effects/blizzard-cloud.webp",
+  "/effects/blizzard-cloud.png",
+] as const;
 
-const BLIZZARD_TEXTURE_URL = "/effects/blizzard-cloud.png";
-let blizzardTextureCache: BlizzardTextureStatus = "idle";
-const blizzardTextureListeners = new Set<(status: BlizzardTextureStatus) => void>();
+let blizzardTextureResolvedUrl: string | null = null;
+let blizzardTextureChecked = false;
+let blizzardTextureProbing = false;
+const blizzardTextureListeners = new Set<(url: string | null) => void>();
 
-function probeBlizzardTexture(): void {
-  if (typeof window === "undefined" || blizzardTextureCache !== "idle") {
+function probeImageCandidate(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+async function probeBlizzardTexture(): Promise<void> {
+  if (
+    typeof window === "undefined" ||
+    blizzardTextureChecked ||
+    blizzardTextureProbing
+  ) {
     return;
   }
-  blizzardTextureCache = "loading";
-  const img = new Image();
-  img.onload = () => {
-    blizzardTextureCache =
-      img.naturalWidth > 0 && img.naturalHeight > 0
-        ? "available"
-        : "unavailable";
-    for (const listener of blizzardTextureListeners) {
-      listener(blizzardTextureCache);
+  blizzardTextureProbing = true;
+  let foundUrl: string | null = null;
+  for (const candidate of BLIZZARD_TEXTURE_CANDIDATES) {
+    if (await probeImageCandidate(candidate)) {
+      foundUrl = candidate;
+      break;
     }
-  };
-  img.onerror = () => {
-    blizzardTextureCache = "unavailable";
-    for (const listener of blizzardTextureListeners) {
-      listener(blizzardTextureCache);
-    }
-  };
-  img.src = BLIZZARD_TEXTURE_URL;
+  }
+  blizzardTextureResolvedUrl = foundUrl;
+  blizzardTextureChecked = true;
+  blizzardTextureProbing = false;
+  for (const listener of blizzardTextureListeners) {
+    listener(foundUrl);
+  }
 }
 
 const BLIZZARD_CLOUD_PUFFS = [
@@ -105,6 +120,7 @@ const BLIZZARD_CLOUD_PUFFS = [
 
 export function InteractiveMap({
   map,
+  mapSeed,
   placements,
   pings = [],
   blizzards = [],
@@ -118,6 +134,8 @@ export function InteractiveMap({
   onMapClick,
 }: InteractiveMapProps) {
   const { locale, t } = useI18n();
+  const { imageUrl: resolvedMapUrl, lightPoints: dynamicLightPoints } =
+    useProceduralMap(map, mapSeed);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageWrapperRef = useRef<HTMLDivElement | null>(null);
   const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
@@ -142,17 +160,18 @@ export function InteractiveMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const didRequestNativeFsRef = useRef(false);
   const hasMountedFsRef = useRef(false);
-  const [blizzardTextureStatus, setBlizzardTextureStatus] =
-    useState<BlizzardTextureStatus>(() => blizzardTextureCache);
+  const [blizzardTextureUrl, setBlizzardTextureUrl] = useState<string | null>(
+    () => blizzardTextureResolvedUrl
+  );
 
   useEffect(() => {
-    blizzardTextureListeners.add(setBlizzardTextureStatus);
-    if (blizzards.length > 0 && blizzardTextureCache === "idle") {
-      probeBlizzardTexture();
+    blizzardTextureListeners.add(setBlizzardTextureUrl);
+    if (blizzards.length > 0 && !blizzardTextureChecked) {
+      void probeBlizzardTexture();
     }
-    setBlizzardTextureStatus(blizzardTextureCache);
+    setBlizzardTextureUrl(blizzardTextureResolvedUrl);
     return () => {
-      blizzardTextureListeners.delete(setBlizzardTextureStatus);
+      blizzardTextureListeners.delete(setBlizzardTextureUrl);
     };
   }, [blizzards.length]);
 
@@ -401,9 +420,7 @@ export function InteractiveMap({
   };
 
   const lightPoints =
-    map.lightPoints && map.lightPoints.length > 0
-      ? map.lightPoints
-      : FALLBACK_LIGHT_POINTS;
+    dynamicLightPoints.length > 0 ? dynamicLightPoints : FALLBACK_LIGHT_POINTS;
   const flashlightRadiusPx = Math.round(
     96 / Math.max(0.9, Math.min(2.2, scale))
   );
@@ -465,7 +482,7 @@ export function InteractiveMap({
                 className={`relative inline-block select-none touch-none ${cursorClass}`}
               >
                 <img
-                  src={map.imageUrl}
+                  src={resolvedMapUrl}
                   alt={map.name[locale]}
                   draggable={false}
                   className="pointer-events-none block h-full w-full rounded-lg object-fill shadow-2xl"
@@ -655,35 +672,48 @@ export function InteractiveMap({
                         />
                       )}
 
-                      {BLIZZARD_CLOUD_PUFFS.map((puff, idx) => (
-                        <div
-                          key={idx}
-                          style={{
-                            left: puff.left,
-                            top: puff.top,
-                            width: puff.size,
-                            height: puff.size,
-                            transform: `translate(-50%, -50%) rotate(${puff.rotate}deg)`,
-                          }}
-                          className="absolute"
-                        >
-                          {blizzardTextureStatus === "available" ? (
-                            <img
-                              src={BLIZZARD_TEXTURE_URL}
-                              alt=""
-                              draggable={false}
-                              style={{ animationDelay: puff.delay }}
-                              className={`pointer-events-none select-none h-full w-full object-contain ${
-                                puff.variant === "a"
-                                  ? "blizzard-cloud-a"
-                                  : "blizzard-cloud-b"
-                              } ${
-                                isSeekerView
-                                  ? "opacity-95 drop-shadow-[0_4px_12px_rgba(186,230,253,0.45)]"
-                                  : "opacity-75"
-                              }`}
-                            />
-                          ) : (
+                      {blizzardTextureUrl ? (
+                        <>
+                          <img
+                            src={blizzardTextureUrl}
+                            alt=""
+                            draggable={false}
+                            className={`blizzard-vortex-cw pointer-events-none select-none absolute -inset-[4%] h-[108%] w-[108%] object-contain ${
+                              isSeekerView
+                                ? "opacity-95 drop-shadow-[0_4px_14px_rgba(186,230,253,0.45)]"
+                                : "opacity-70"
+                            }`}
+                          />
+                          <img
+                            src={blizzardTextureUrl}
+                            alt=""
+                            draggable={false}
+                            className={`blizzard-vortex-ccw pointer-events-none select-none absolute inset-[4%] h-[92%] w-[92%] object-contain ${
+                              isSeekerView ? "opacity-90" : "opacity-65"
+                            }`}
+                          />
+                          <img
+                            src={blizzardTextureUrl}
+                            alt=""
+                            draggable={false}
+                            className={`blizzard-vortex-inner pointer-events-none select-none absolute inset-[15%] h-[70%] w-[70%] object-contain ${
+                              isSeekerView ? "opacity-95" : "opacity-60"
+                            }`}
+                          />
+                        </>
+                      ) : (
+                        BLIZZARD_CLOUD_PUFFS.map((puff, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              left: puff.left,
+                              top: puff.top,
+                              width: puff.size,
+                              height: puff.size,
+                              transform: `translate(-50%, -50%) rotate(${puff.rotate}deg)`,
+                            }}
+                            className="absolute"
+                          >
                             <div
                               style={{
                                 animationDelay: puff.delay,
@@ -697,9 +727,9 @@ export function InteractiveMap({
                                   : "blizzard-cloud-b"
                               }`}
                             />
-                          )}
-                        </div>
-                      ))}
+                          </div>
+                        ))
+                      )}
 
                       {/* Blowing snow streaks & frost flakes */}
                       <div className="blizzard-gust absolute inset-[16%]">
@@ -751,7 +781,7 @@ export function InteractiveMap({
                 onClick={exitFullscreen}
                 title={t("map.exitFullscreen")}
                 aria-label={t("map.exitFullscreen")}
-                className="pointer-events-auto absolute top-2.5 right-2.5 z-50 flex min-h-9 items-center gap-1.5 rounded-xl border border-gold-400/40 bg-pine-950/85 px-3 py-1.5 text-xs font-bold text-gold-300 shadow-xl backdrop-blur-md transition hover:bg-pine-800 sm:top-3 sm:right-3"
+                className="pointer-events-auto absolute top-2.5 right-2.5 z-50 flex min-h-9 items-center gap-1.5 rounded-xl border border-gold-400/40 bg-pine-950/95 px-3 py-1.5 text-xs font-bold text-gold-300 shadow-xl transition hover:bg-pine-800 md:bg-pine-950/85 md:backdrop-blur-md sm:top-3 sm:right-3"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
                 <span>{t("map.exitFullscreenShort")}</span>
@@ -765,7 +795,7 @@ export function InteractiveMap({
             )}
 
             {/* Floating Map Zoom Controls */}
-            <div className="absolute right-2.5 bottom-2.5 z-50 flex items-center gap-0.5 rounded-xl border border-snow-50/15 bg-pine-950/85 p-1 shadow-xl backdrop-blur-md sm:right-3 sm:bottom-3 sm:gap-1">
+            <div className="absolute right-2.5 bottom-2.5 z-50 flex items-center gap-0.5 rounded-xl border border-snow-50/15 bg-pine-950/95 p-1 shadow-xl md:bg-pine-950/85 md:backdrop-blur-md sm:right-3 sm:bottom-3 sm:gap-1">
               <button
                 type="button"
                 onClick={() => zoomOut(0.4)}

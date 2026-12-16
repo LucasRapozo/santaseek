@@ -76,6 +76,7 @@ export class SantaSeekServer extends Server<Env> {
   private isInitialized = false;
   private phase: RoomPhase = "LOBBY";
   private roundNumber = 0;
+  private mapSeed = SantaSeekServer.generateMapSeed();
   private hostId: string | null = null;
   private seekerId: string | null = null;
   private phaseStartedAt: number | null = null;
@@ -90,6 +91,16 @@ export class SantaSeekServer extends Server<Env> {
   private tauntCooldowns = new Map<string, number>();
   private reactionCooldowns = new Map<string, number>();
   private roundResults: RoundResultsSummary | null = null;
+
+  private static readonly BUILTIN_MAP_ASPECT_RATIOS: Record<string, number> = {
+    "christmas-village": 16 / 9,
+    "santa-workshop": 16 / 9,
+    "polar-station": 16 / 9,
+  };
+
+  private static generateMapSeed(): number {
+    return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
+  }
 
   private static createDefaultSettings(): RoomSettings {
     return {
@@ -386,7 +397,15 @@ export class SantaSeekServer extends Server<Env> {
     }
 
     if (typeof patch.mapId === "string" && patch.mapId.trim()) {
-      this.settings.mapId = patch.mapId.trim();
+      const nextMapId = patch.mapId.trim();
+      this.settings.mapId = nextMapId;
+      if (
+        patch.mapAspectRatio === undefined &&
+        nextMapId in SantaSeekServer.BUILTIN_MAP_ASPECT_RATIOS
+      ) {
+        this.settings.mapAspectRatio =
+          SantaSeekServer.BUILTIN_MAP_ASPECT_RATIOS[nextMapId];
+      }
     }
     if (
       typeof patch.mapAspectRatio === "number" &&
@@ -985,6 +1004,7 @@ export class SantaSeekServer extends Server<Env> {
 
     const chosenSeeker = this.pickNextSeeker(connected);
     this.roundNumber += 1;
+    this.mapSeed = SantaSeekServer.generateMapSeed();
     this.seekerId = chosenSeeker.id;
     this.activeHiderIds.clear();
     this.placements.clear();
@@ -1358,6 +1378,7 @@ export class SantaSeekServer extends Server<Env> {
 
     this.phase = "LOBBY";
     this.roundNumber = 0;
+    this.mapSeed = SantaSeekServer.generateMapSeed();
     this.hostId = null;
     this.seekerId = null;
     this.phaseStartedAt = null;
@@ -1488,6 +1509,7 @@ export class SantaSeekServer extends Server<Env> {
       roomCode: this.name.toUpperCase(),
       phase: this.phase,
       roundNumber: this.roundNumber,
+      mapSeed: this.mapSeed,
       settings: { ...this.settings },
       hostId: this.hostId,
       seekerId: this.seekerId,

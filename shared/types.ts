@@ -12,7 +12,7 @@ export const GAME_CONSTANTS = {
   MAX_CUSTOM_ROUNDS: 50,
   DEFAULT_PROP_ID: "santa-cat",
   DEFAULT_MAP_ID: "christmas-village",
-  DEFAULT_MAP_ASPECT_RATIO: 1.6,
+  DEFAULT_MAP_ASPECT_RATIO: 16 / 9,
   DEFAULT_SEEKER_LIVES: 3,
   MIN_SEEKER_LIVES: 1,
   MAX_SEEKER_LIVES: 5,
@@ -127,6 +127,7 @@ export interface RoomStateSnapshot {
   roomCode: string;
   phase: RoomPhase;
   roundNumber: number;
+  mapSeed: number;
   settings: RoomSettings;
   hostId: string | null;
   seekerId: string | null;

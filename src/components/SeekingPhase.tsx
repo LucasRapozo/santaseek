@@ -231,7 +231,7 @@ export function SeekingPhase({
 
   const seekingFullscreenOverlay = (
     <>
-      <div className="pointer-events-auto absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-1.5 rounded-xl border border-gold-400/25 bg-pine-950/80 px-2.5 py-1.5 shadow-xl backdrop-blur-md sm:top-3 sm:left-3 sm:gap-2 sm:px-3">
+      <div className="pointer-events-auto absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-1.5 rounded-xl border border-gold-400/25 bg-pine-950/95 px-2.5 py-1.5 shadow-xl md:bg-pine-950/80 md:backdrop-blur-md sm:top-3 sm:left-3 sm:gap-2 sm:px-3">
         <div
           className={`flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-xs font-bold ${
             secondsLeft <= 15
@@ -308,7 +308,7 @@ export function SeekingPhase({
       </div>
 
       {isTargetingBlizzard && (
-        <div className="pointer-events-auto absolute top-14 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-sky-300/60 bg-pine-950/95 px-3.5 py-1.5 text-xs font-bold text-sky-200 shadow-xl backdrop-blur-md">
+        <div className="pointer-events-auto absolute top-14 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-sky-300/60 bg-pine-950/95 px-3.5 py-1.5 text-xs font-bold text-sky-200 shadow-xl md:backdrop-blur-md">
           <Snowflake className="h-3.5 w-3.5 animate-spin text-sky-300" />
           <span className="whitespace-nowrap">{t("seeking.blizzardTarget")}</span>
           <button
@@ -323,7 +323,7 @@ export function SeekingPhase({
       )}
 
       {isOnCooldown && (
-        <div className="pointer-events-none absolute bottom-16 left-1/2 w-56 -translate-x-1/2 rounded-xl border border-crimson-400/60 bg-pine-950/90 px-3.5 py-2 shadow-xl backdrop-blur-md sm:bottom-4">
+        <div className="pointer-events-none absolute bottom-16 left-1/2 w-56 -translate-x-1/2 rounded-xl border border-crimson-400/60 bg-pine-950/95 px-3.5 py-2 shadow-xl md:bg-pine-950/90 md:backdrop-blur-md sm:bottom-4">
           <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-crimson-200">
             <span>{t("seeking.cooldown")}</span>
             <span className="font-mono">
@@ -340,7 +340,7 @@ export function SeekingPhase({
       )}
 
       {!isSeeker && (
-        <div className="pointer-events-auto absolute right-2.5 bottom-16 left-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-snow-50/15 bg-pine-950/85 px-2.5 py-1.5 shadow-xl backdrop-blur-md sm:right-auto sm:bottom-3 sm:left-3 sm:max-w-[calc(100%-16.5rem)] sm:gap-2">
+        <div className="pointer-events-auto absolute right-2.5 bottom-16 left-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-snow-50/15 bg-pine-950/95 px-2.5 py-1.5 shadow-xl md:bg-pine-950/85 md:backdrop-blur-md sm:right-auto sm:bottom-3 sm:left-3 sm:max-w-[calc(100%-16.5rem)] sm:gap-2">
           {isActiveHider && (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -418,7 +418,7 @@ export function SeekingPhase({
   return (
     <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2 px-2.5 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
       {/* Top HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/85 px-3 py-2 shadow-lg backdrop-blur-md sm:px-4 sm:py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/95 px-3 py-2 shadow-lg md:bg-pine-900/85 md:backdrop-blur-md sm:px-4 sm:py-2.5">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
           {isSeeker ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-crimson-400/50 bg-crimson-500/20 px-2.5 py-0.5 text-xs font-bold text-crimson-200">
@@ -578,7 +578,7 @@ export function SeekingPhase({
       {/* Targets Bottom Sheet / Drawer */}
       {mobileTargetsOpen && (
         <div
-          className="fixed inset-0 z-[65] flex items-end bg-black/60 backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
+          className="fixed inset-0 z-[65] flex items-end bg-black/75 md:bg-black/60 md:backdrop-blur-xs sm:items-center sm:justify-center sm:p-4"
           onClick={() => setMobileTargetsOpen(false)}
         >
           <div
@@ -631,6 +631,7 @@ export function SeekingPhase({
       <div className="relative min-h-0 flex-1">
         <InteractiveMap
           map={map}
+          mapSeed={roomState.mapSeed}
           placements={renderPlacements}
           pings={recentPings}
           blizzards={roomState.activeBlizzards}
@@ -646,7 +647,7 @@ export function SeekingPhase({
 
         {/* Blizzard Targeting Prompt */}
         {isTargetingBlizzard && (
-          <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-sky-300/60 bg-pine-950/95 px-4 py-1.5 text-xs font-bold text-sky-200 shadow-xl backdrop-blur-md">
+          <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-sky-300/60 bg-pine-950/95 px-4 py-1.5 text-xs font-bold text-sky-200 shadow-xl md:backdrop-blur-md">
             <Snowflake className="h-3.5 w-3.5 animate-spin text-sky-300" />
             <span>{t("seeking.blizzardTarget")}</span>
             <button
@@ -662,7 +663,7 @@ export function SeekingPhase({
 
         {/* Cooldown Indicator for Seeker */}
         {isOnCooldown && (
-          <div className="pointer-events-none absolute bottom-4 left-1/2 z-30 w-56 -translate-x-1/2 rounded-xl border border-crimson-400/60 bg-pine-950/90 px-3.5 py-2 shadow-xl backdrop-blur-md">
+          <div className="pointer-events-none absolute bottom-4 left-1/2 z-30 w-56 -translate-x-1/2 rounded-xl border border-crimson-400/60 bg-pine-950/95 px-3.5 py-2 shadow-xl md:bg-pine-950/90 md:backdrop-blur-md">
             <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-crimson-200">
               <span>{t("seeking.cooldown")}</span>
               <span className="font-mono">
@@ -681,7 +682,7 @@ export function SeekingPhase({
 
       {/* Hider / Spectator Abilities & Reactions Bar */}
       {!isSeeker && (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/90 px-3 py-2 shadow-xl backdrop-blur-md sm:px-3.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/95 px-3 py-2 shadow-xl md:bg-pine-900/90 md:backdrop-blur-md sm:px-3.5">
           <div className="flex flex-wrap items-center gap-2">
             {isActiveHider && (
               <>

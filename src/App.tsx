@@ -245,7 +245,11 @@ function SantaSeekApp() {
   };
 
   return (
-    <div className="relative isolate flex min-h-dvh w-full flex-col overflow-x-clip bg-pine-950 text-snow-50">
+    <div className="relative isolate flex min-h-dvh w-full flex-col overflow-x-clip text-snow-50">
+      <div
+        aria-hidden="true"
+        className="app-bg-gradient pointer-events-none fixed inset-0 -z-10"
+      />
       <Snowfall enabled={snowEnabled} />
 
       <Header
@@ -277,7 +281,7 @@ function SantaSeekApp() {
           />
         ) : !roomState ? (
           <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-            <div className="w-full max-w-md rounded-3xl border border-gold-400/25 bg-pine-900/85 p-7 shadow-2xl backdrop-blur-md">
+            <div className="w-full max-w-md rounded-3xl border border-gold-400/25 bg-pine-900/95 p-7 shadow-2xl md:bg-pine-900/85 md:backdrop-blur-md">
               {connectionStatus === "disconnected" ? (
                 <>
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-crimson-400/40 bg-crimson-500/15 text-crimson-300 shadow-inner">
