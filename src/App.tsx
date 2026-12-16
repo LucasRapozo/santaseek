@@ -14,6 +14,7 @@ import { getPropById } from "./data/props";
 import { I18nProvider, useI18n } from "./i18n/I18nContext";
 import { useRoomConnection, type SeekResultPayload } from "./hooks/useRoomConnection";
 import { getRoomCodeFromUrl, setRoomCodeInUrl } from "./utils/roomCode";
+import { musicPlayer } from "./utils/music";
 import { soundEngine } from "./utils/sound";
 
 const NAME_STORAGE_KEY = "santaseek_player_name";
@@ -163,12 +164,23 @@ function SantaSeekApp() {
   playerIdRef.current = playerId;
 
   useEffect(() => {
+    musicPlayer.initAutoStart();
+  }, []);
+
+  useEffect(() => {
     const nextPhase = roomState?.phase ?? null;
     const prevPhase = prevPhaseRef.current;
-    if (nextPhase && prevPhase && nextPhase !== prevPhase) {
-      if (nextPhase === "HIDING" || nextPhase === "SEEKING") {
+
+    const isMatchPhase = nextPhase === "HIDING" || nextPhase === "SEEKING";
+    const wasMatchPhase = prevPhase === "HIDING" || prevPhase === "SEEKING";
+    musicPlayer.setContext(isMatchPhase ? "match" : "menu");
+
+    if (nextPhase && nextPhase !== prevPhase) {
+      if (isMatchPhase && !wasMatchPhase) {
+        soundEngine.playSceneSwitch();
+      } else if (nextPhase === "SEEKING" && prevPhase === "HIDING") {
         soundEngine.playPhaseStart();
-      } else if (nextPhase === "ROUND_RESULTS") {
+      } else if (nextPhase === "ROUND_RESULTS" && prevPhase !== null) {
         soundEngine.playRoundEnd();
       }
     }

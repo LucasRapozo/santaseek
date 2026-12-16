@@ -8,6 +8,8 @@ export const GAME_CONSTANTS = {
   MAX_ROTATION: 45,
   MIN_PLAYERS_TO_START: 2,
   MAX_NAME_LENGTH: 20,
+  MIN_CUSTOM_ROUNDS: 1,
+  MAX_CUSTOM_ROUNDS: 50,
   DEFAULT_PROP_ID: "santa-cat",
   DEFAULT_MAP_ID: "christmas-village",
   DEFAULT_MAP_ASPECT_RATIO: 1.6,
@@ -18,9 +20,9 @@ export const GAME_CONSTANTS = {
   DEFAULT_BLACKOUT_SECONDS: 15,
   MAX_BLACKOUT_SECONDS: 60,
   BLIZZARD_DURATION_MS: 5000,
-  BLIZZARD_AREA_FRACTION: 0.1,
+  BLIZZARD_AREA_FRACTION: 0.08,
   MAX_ACTIVE_BLIZZARDS: 2,
-  TAUNT_RADIUS_X: 0.1,
+  TAUNT_RADIUS_X: 0.08,
   TAUNT_COOLDOWN_MS: 20000,
   REACTION_COOLDOWN_MS: 1500,
   SCORING: {
@@ -46,7 +48,7 @@ export interface RoomSettings {
   hidingDuration: number;
   seekingDuration: number;
   seekerMode: SeekerMode;
-  maxRounds: number;
+  maxRounds: number | null;
   seekerLives: number | null;
   blackoutSeconds: number;
 }

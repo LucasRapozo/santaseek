@@ -57,56 +57,78 @@
   }
 }
 
-@keyframes blizzard-spin {
-  0% {
-    transform: rotate(0deg) scale(0.97);
+@keyframes blizzard-cloud-float {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(0.96) rotate(0deg);
   }
   50% {
-    transform: rotate(180deg) scale(1.03);
+    transform: translate(4%, -4%) scale(1.05) rotate(8deg);
+  }
+}
+
+@keyframes blizzard-cloud-drift {
+  0%,
+  100% {
+    transform: translate(-3%, 2%) scale(1.03) rotate(0deg);
+  }
+  50% {
+    transform: translate(4%, -3%) scale(0.95) rotate(-10deg);
+  }
+}
+
+@keyframes blizzard-gust-sweep {
+  0% {
+    transform: translateX(-18%) translateY(6%) scale(0.85);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
   }
   100% {
-    transform: rotate(360deg) scale(0.97);
+    transform: translateX(22%) translateY(-10%) scale(1.08);
+    opacity: 0;
   }
 }
 
 @keyframes taunt-rise-left {
   0% {
-    transform: translate(-50%, 0) scale(0.45) rotate(-12deg);
+    transform: translate(-50%, 0) scale(0.42) rotate(-12deg);
     opacity: 0;
   }
   20% {
     opacity: 1;
   }
   100% {
-    transform: translate(-125%, -72px) scale(1.15) rotate(-16deg);
+    transform: translate(-115%, -64px) scale(1.03) rotate(-16deg);
     opacity: 0;
   }
 }
 
 @keyframes taunt-rise-center {
   0% {
-    transform: translate(-50%, 0) scale(0.5);
+    transform: translate(-50%, 0) scale(0.45);
     opacity: 0;
   }
   20% {
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, -94px) scale(1.32);
+    transform: translate(-50%, -84px) scale(1.18);
     opacity: 0;
   }
 }
 
 @keyframes taunt-rise-right {
   0% {
-    transform: translate(-50%, 0) scale(0.45) rotate(12deg);
+    transform: translate(-50%, 0) scale(0.42) rotate(12deg);
     opacity: 0;
   }
   20% {
     opacity: 1;
   }
   100% {
-    transform: translate(25%, -72px) scale(1.15) rotate(16deg);
+    transform: translate(15%, -64px) scale(1.03) rotate(16deg);
     opacity: 0;
   }
 }
@@ -149,8 +171,16 @@
   animation: ping-hit-burst 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.blizzard-vortex {
-  animation: blizzard-spin 2.8s linear infinite;
+.blizzard-cloud-a {
+  animation: blizzard-cloud-float 3.2s ease-in-out infinite;
+}
+
+.blizzard-cloud-b {
+  animation: blizzard-cloud-drift 3.8s ease-in-out infinite;
+}
+
+.blizzard-gust {
+  animation: blizzard-gust-sweep 1.25s linear infinite;
 }
 
 .taunt-cone-left {

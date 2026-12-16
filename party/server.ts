@@ -94,7 +94,7 @@ export class SantaSeekServer extends Server<Env> {
     hidingDuration: 35,
     seekingDuration: 120,
     seekerMode: "sequential",
-    maxRounds: 0,
+    maxRounds: null,
     seekerLives: GAME_CONSTANTS.DEFAULT_SEEKER_LIVES,
     blackoutSeconds: GAME_CONSTANTS.DEFAULT_BLACKOUT_SECONDS,
   };
@@ -380,11 +380,19 @@ export class SantaSeekServer extends Server<Env> {
     ) {
       this.settings.seekerMode = patch.seekerMode;
     }
-    if (
+    if (patch.maxRounds === null || patch.maxRounds === 0) {
+      this.settings.maxRounds = null;
+    } else if (
       typeof patch.maxRounds === "number" &&
       Number.isFinite(patch.maxRounds)
     ) {
-      this.settings.maxRounds = Math.round(clamp(patch.maxRounds, 0, 20));
+      this.settings.maxRounds = Math.round(
+        clamp(
+          patch.maxRounds,
+          GAME_CONSTANTS.MIN_CUSTOM_ROUNDS,
+          GAME_CONSTANTS.MAX_CUSTOM_ROUNDS
+        )
+      );
     }
     if (patch.seekerLives === null) {
       this.settings.seekerLives = null;
@@ -783,7 +791,7 @@ export class SantaSeekServer extends Server<Env> {
     if (this.phase !== "ROUND_RESULTS") return;
 
     if (
-      this.settings.maxRounds > 0 &&
+      this.settings.maxRounds !== null &&
       this.roundNumber >= this.settings.maxRounds
     ) {
       this.sendToConnection(conn, {
@@ -1054,7 +1062,7 @@ export class SantaSeekServer extends Server<Env> {
     }
 
     const isMatchComplete =
-      this.settings.maxRounds > 0 &&
+      this.settings.maxRounds !== null &&
       this.roundNumber >= this.settings.maxRounds;
 
     this.roundResults = {

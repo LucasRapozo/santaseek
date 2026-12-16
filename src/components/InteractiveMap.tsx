@@ -50,6 +50,16 @@ interface InteractiveMapProps {
 const DRAG_THRESHOLD_MOUSE_PX = 6;
 const DRAG_THRESHOLD_TOUCH_PX = 8;
 
+const BLIZZARD_CLOUD_PUFFS = [
+  { left: "50%", top: "50%", size: "66%", variant: "a", delay: "0s" },
+  { left: "28%", top: "42%", size: "52%", variant: "b", delay: "0.3s" },
+  { left: "72%", top: "38%", size: "50%", variant: "a", delay: "0.6s" },
+  { left: "34%", top: "70%", size: "48%", variant: "b", delay: "0.2s" },
+  { left: "68%", top: "68%", size: "52%", variant: "a", delay: "0.5s" },
+  { left: "50%", top: "24%", size: "46%", variant: "b", delay: "0.4s" },
+  { left: "48%", top: "76%", size: "44%", variant: "a", delay: "0.7s" },
+] as const;
+
 export function InteractiveMap({
   map,
   placements,
@@ -235,7 +245,7 @@ export function InteractiveMap({
       ? map.lightPoints
       : FALLBACK_LIGHT_POINTS;
   const flashlightRadiusPx = Math.round(
-    145 / Math.max(0.9, Math.min(2.2, scale))
+    96 / Math.max(0.9, Math.min(2.2, scale))
   );
 
   const cursorClass = !interactive
@@ -399,7 +409,7 @@ export function InteractiveMap({
                     <>
                       <div
                         style={{
-                          background: `radial-gradient(circle ${flashlightRadiusPx}px at ${flashPos.x * 100}% ${flashPos.y * 100}%, rgba(3, 9, 7, 0) 0%, rgba(3, 9, 7, ${isSeekerView ? 0.25 : 0.08}) 48%, rgba(3, 9, 7, ${isSeekerView ? 0.94 : 0.45}) 100%)`,
+                          background: `radial-gradient(circle ${flashlightRadiusPx}px at ${flashPos.x * 100}% ${flashPos.y * 100}%, rgba(3, 9, 7, 0) 0%, rgba(3, 9, 7, ${isSeekerView ? 0.35 : 0.08}) 42%, rgba(3, 9, 7, ${isSeekerView ? 0.95 : 0.45}) 100%)`,
                         }}
                         className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-700"
                       />
@@ -454,7 +464,7 @@ export function InteractiveMap({
                     </div>
                   ))}
 
-                  {/* Localized Blizzards */}
+                  {/* Localized Blizzards (Organic Multi-Cloud Cluster) */}
                   {blizzards.map((b) => (
                     <div
                       key={b.id}
@@ -465,18 +475,63 @@ export function InteractiveMap({
                         aspectRatio: "1 / 1",
                         transform: "translate(-50%, -50%)",
                       }}
-                      className={`pointer-events-none absolute z-30 flex items-center justify-center overflow-hidden rounded-full ${
-                        isSeekerView
-                          ? "border-2 border-sky-200/80 bg-[radial-gradient(circle,rgba(241,245,249,0.98)_0%,rgba(224,242,254,0.96)_58%,rgba(148,163,184,0.88)_100%)] backdrop-blur-md shadow-[0_0_32px_rgba(186,230,253,0.75)]"
-                          : "border-2 border-dashed border-sky-300/75 bg-[radial-gradient(circle,rgba(224,242,254,0.45)_0%,rgba(186,230,253,0.28)_68%,transparent_100%)] opacity-75"
+                      className={`pointer-events-none absolute z-30 ${
+                        isSeekerView ? "opacity-100" : "opacity-50"
                       }`}
                     >
-                      <div className="blizzard-vortex relative flex h-[86%] w-[86%] items-center justify-center rounded-full border border-dashed border-white/60">
+                      {isSeekerView && (
+                        <div
+                          className="absolute inset-[12%] rounded-full backdrop-blur-[5px]"
+                          style={{
+                            maskImage:
+                              "radial-gradient(circle, black 45%, transparent 80%)",
+                            WebkitMaskImage:
+                              "radial-gradient(circle, black 45%, transparent 80%)",
+                          }}
+                        />
+                      )}
+
+                      {BLIZZARD_CLOUD_PUFFS.map((puff, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            left: puff.left,
+                            top: puff.top,
+                            width: puff.size,
+                            height: puff.size,
+                            transform: "translate(-50%, -50%)",
+                          }}
+                          className="absolute"
+                        >
+                          <div
+                            style={{
+                              animationDelay: puff.delay,
+                              background: isSeekerView
+                                ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.45) 82%, transparent 100%)"
+                                : "radial-gradient(circle at 42% 38%, rgba(240,249,255,0.68) 0%, rgba(186,230,253,0.42) 60%, transparent 100%)",
+                            }}
+                            className={`h-full w-full rounded-full ${
+                              puff.variant === "a"
+                                ? "blizzard-cloud-a"
+                                : "blizzard-cloud-b"
+                            }`}
+                          />
+                        </div>
+                      ))}
+
+                      {/* Blowing snow streaks & frost flakes */}
+                      <div className="blizzard-gust absolute inset-[16%]">
+                        <span className="absolute top-[28%] left-[12%] h-1 w-6 rounded-full bg-white/80 blur-[0.5px]" />
+                        <span className="absolute top-[54%] left-[34%] h-1 w-8 rounded-full bg-sky-100/85 blur-[0.5px]" />
+                        <span className="absolute top-[72%] left-[20%] h-1 w-5 rounded-full bg-white/75 blur-[0.5px]" />
                         <Snowflake
-                          className={`${
-                            isSeekerView
-                              ? "h-1/3 w-1/3 text-sky-400/80"
-                              : "h-1/4 w-1/4 text-sky-200/75"
+                          className={`absolute top-[24%] left-[56%] h-4 w-4 ${
+                            isSeekerView ? "text-sky-400/85" : "text-sky-200/80"
+                          }`}
+                        />
+                        <Snowflake
+                          className={`absolute top-[58%] left-[30%] h-3.5 w-3.5 ${
+                            isSeekerView ? "text-sky-500/80" : "text-sky-200/75"
                           }`}
                         />
                       </div>
@@ -494,14 +549,14 @@ export function InteractiveMap({
                       }}
                       className="pointer-events-none absolute z-[45]"
                     >
-                      <span className="absolute top-0 left-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-gold-400/60" />
-                      <span className="taunt-cone-left absolute bottom-0 left-0 whitespace-nowrap font-display text-xs font-black tracking-wide text-crimson-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-sm">
+                      <span className="absolute top-0 left-0 h-4 w-4 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-gold-400/60" />
+                      <span className="taunt-cone-left absolute bottom-0 left-0 whitespace-nowrap font-display text-[11px] font-black tracking-wide text-crimson-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-xs">
                         HO!
                       </span>
-                      <span className="taunt-cone-center absolute bottom-0 left-0 whitespace-nowrap font-display text-sm font-black tracking-wide text-gold-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-base">
+                      <span className="taunt-cone-center absolute bottom-0 left-0 whitespace-nowrap font-display text-xs font-black tracking-wide text-gold-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-sm">
                         HO! HO!
                       </span>
-                      <span className="taunt-cone-right absolute bottom-0 left-0 whitespace-nowrap font-display text-xs font-black tracking-wide text-snow-50 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-sm">
+                      <span className="taunt-cone-right absolute bottom-0 left-0 whitespace-nowrap font-display text-[11px] font-black tracking-wide text-snow-50 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-xs">
                         HO!
                       </span>
                     </div>

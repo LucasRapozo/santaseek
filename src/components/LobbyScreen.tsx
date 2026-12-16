@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Clock,
@@ -33,7 +33,7 @@ interface LobbyScreenProps {
 
 const HIDING_DURATIONS = [20, 35, 50, 60];
 const SEEKING_DURATIONS = [60, 90, 120, 180];
-const ROUND_COUNTS = [0, 3, 5, 8, 10];
+const ROUND_PRESETS: Array<number | null> = [null, 3, 5, 10];
 const SEEKER_LIVES_OPTIONS: Array<number | null> = [1, 2, 3, 4, 5, null];
 const BLACKOUT_OPTIONS = [0, 10, 15, 20, 30];
 
@@ -51,6 +51,37 @@ export function LobbyScreen({
   const isHost = me?.isHost ?? false;
   const connectedCount = roomState.players.filter((p) => p.connected).length;
   const canStart = isHost && connectedCount >= GAME_CONSTANTS.MIN_PLAYERS_TO_START;
+
+  const isCustomRounds =
+    roomState.settings.maxRounds !== null &&
+    ![3, 5, 10].includes(roomState.settings.maxRounds);
+
+  const [customRoundsOpen, setCustomRoundsOpen] = useState(isCustomRounds);
+  const [customRoundsInput, setCustomRoundsInput] = useState(() =>
+    isCustomRounds && roomState.settings.maxRounds !== null
+      ? String(roomState.settings.maxRounds)
+      : "7"
+  );
+
+  useEffect(() => {
+    if (isCustomRounds && roomState.settings.maxRounds !== null) {
+      setCustomRoundsOpen(true);
+      setCustomRoundsInput(String(roomState.settings.maxRounds));
+    } else if (!isHost) {
+      setCustomRoundsOpen(false);
+    }
+  }, [isCustomRounds, isHost, roomState.settings.maxRounds]);
+
+  const applyCustomRounds = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.min(
+      GAME_CONSTANTS.MAX_CUSTOM_ROUNDS,
+      Math.max(GAME_CONSTANTS.MIN_CUSTOM_ROUNDS, parsed)
+    );
+    setCustomRoundsInput(String(clamped));
+    onUpdateSettings({ maxRounds: clamped });
+  };
 
   const handleCopyInvite = async () => {
     try {
@@ -383,26 +414,79 @@ export function LobbyScreen({
                 <span className="text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
                   {t("lobby.maxRounds")}
                 </span>
-                <div className="mt-2 grid grid-cols-5 gap-2">
-                  {ROUND_COUNTS.map((count) => {
-                    const active = roomState.settings.maxRounds === count;
+                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {ROUND_PRESETS.map((count) => {
+                    const active =
+                      !customRoundsOpen &&
+                      roomState.settings.maxRounds === count;
                     return (
                       <button
-                        key={count}
+                        key={count === null ? "free" : count}
                         type="button"
                         disabled={!isHost}
-                        onClick={() => onUpdateSettings({ maxRounds: count })}
+                        onClick={() => {
+                          setCustomRoundsOpen(false);
+                          onUpdateSettings({ maxRounds: count });
+                        }}
                         className={`rounded-xl border py-2 text-xs font-bold transition ${
                           active
                             ? "border-gold-400 bg-gold-400/20 text-gold-300"
                             : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
-                        {count === 0 ? t("lobby.roundsFree") : count}
+                        {count === null ? t("lobby.roundsFree") : count}
                       </button>
                     );
                   })}
+
+                  <button
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => {
+                      const nextOpen = !customRoundsOpen;
+                      setCustomRoundsOpen(nextOpen);
+                      if (nextOpen) {
+                        applyCustomRounds(customRoundsInput || "7");
+                      }
+                    }}
+                    className={`col-span-2 rounded-xl border px-2 py-2 text-xs font-bold transition sm:col-span-1 ${
+                      customRoundsOpen || isCustomRounds
+                        ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                        : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                    } disabled:cursor-default`}
+                  >
+                    {t("lobby.roundsCustom")}
+                  </button>
                 </div>
+
+                {(customRoundsOpen || isCustomRounds) && (
+                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-gold-400/25 bg-pine-950/60 px-3 py-2">
+                    <input
+                      type="number"
+                      min={GAME_CONSTANTS.MIN_CUSTOM_ROUNDS}
+                      max={GAME_CONSTANTS.MAX_CUSTOM_ROUNDS}
+                      disabled={!isHost}
+                      value={customRoundsInput}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomRoundsInput(val);
+                        const num = Number.parseInt(val, 10);
+                        if (
+                          Number.isFinite(num) &&
+                          num >= GAME_CONSTANTS.MIN_CUSTOM_ROUNDS &&
+                          num <= GAME_CONSTANTS.MAX_CUSTOM_ROUNDS
+                        ) {
+                          onUpdateSettings({ maxRounds: num });
+                        }
+                      }}
+                      onBlur={() => applyCustomRounds(customRoundsInput)}
+                      className="w-20 rounded-lg border border-snow-50/15 bg-pine-900 px-2.5 py-1 text-center font-mono text-sm font-bold text-gold-300 outline-none focus:border-gold-400 disabled:opacity-65"
+                    />
+                    <span className="text-xs text-snow-50/70">
+                      {t("lobby.roundsCustomHint")}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Seeker Lives */}

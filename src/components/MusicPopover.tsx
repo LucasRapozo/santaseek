@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Music, Pause, Play, Volume2 } from "lucide-react";
+import { Music, Pause, Play, Sparkles, Volume2 } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext";
 import { MUSIC_TRACKS, musicPlayer, type MusicState } from "../utils/music";
 
@@ -28,13 +28,13 @@ export function MusicPopover() {
   }, [open]);
 
   return (
-    <div ref={wrapperRef} className="relative">
+    <div ref={wrapperRef} data-music-control="true" className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         title={t("music.buttonTitle")}
         aria-expanded={open}
-        className={`flex items-center gap-1 rounded-lg border p-1.5 text-xs font-semibold transition sm:px-2 ${
+        className={`flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg border p-1.5 text-xs font-semibold transition sm:px-2 ${
           state.isPlaying
             ? "border-gold-400/55 bg-gold-400/20 text-gold-300"
             : "border-snow-50/15 bg-pine-900/70 text-snow-50/75 hover:border-gold-400/35 hover:text-snow-50"
@@ -47,7 +47,7 @@ export function MusicPopover() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-1rem)] rounded-2xl border border-gold-400/30 bg-pine-950/95 p-3.5 shadow-2xl backdrop-blur-md">
+        <div className="absolute right-0 z-50 mt-2 w-76 max-w-[calc(100vw-1rem)] rounded-2xl border border-gold-400/30 bg-pine-950/95 p-3.5 shadow-2xl backdrop-blur-md">
           <div className="flex items-center justify-between gap-2">
             <span className="font-display text-sm font-bold text-snow-50">
               {t("music.title")}
@@ -55,7 +55,7 @@ export function MusicPopover() {
             <button
               type="button"
               onClick={() => musicPlayer.toggle()}
-              className="flex items-center gap-1.5 rounded-lg bg-crimson-500 px-3 py-1.5 text-xs font-bold text-snow-50 transition hover:bg-crimson-400"
+              className="flex min-h-9 items-center gap-1.5 rounded-lg bg-crimson-500 px-3 py-1.5 text-xs font-bold text-snow-50 transition hover:bg-crimson-400"
             >
               {state.isPlaying ? (
                 <>
@@ -89,21 +89,49 @@ export function MusicPopover() {
           </div>
 
           <div className="mt-3 space-y-1">
+            <button
+              type="button"
+              onClick={() => musicPlayer.setAutoMode()}
+              className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition ${
+                state.mode === "auto"
+                  ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200"
+                  : "border-transparent bg-pine-900/40 text-snow-50/75 hover:bg-pine-800/70"
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                  <span className="truncate">{t("music.autoMode")}</span>
+                </div>
+                <p className="mt-0.5 truncate text-[10px] opacity-75">
+                  {t("music.autoHint")}
+                </p>
+              </div>
+              {state.mode === "auto" && (
+                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+              )}
+            </button>
+
+            <div className="my-1.5 h-px bg-snow-50/10" />
+
             {MUSIC_TRACKS.map((track) => {
-              const selected = state.trackId === track.id;
+              const isActive = state.trackId === track.id;
+              const isFixedSelected = state.mode === "manual" && isActive;
               return (
                 <button
                   key={track.id}
                   type="button"
                   onClick={() => musicPlayer.selectTrack(track.id)}
                   className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-medium transition ${
-                    selected
+                    isFixedSelected
                       ? "border-gold-400/50 bg-gold-400/15 text-gold-300"
-                      : "border-transparent bg-pine-900/40 text-snow-50/80 hover:bg-pine-800/70"
+                      : isActive
+                        ? "border-snow-50/15 bg-pine-900/80 text-snow-50"
+                        : "border-transparent bg-pine-900/40 text-snow-50/75 hover:bg-pine-800/70"
                   }`}
                 >
                   <span className="truncate">{track.title[locale]}</span>
-                  {selected && state.isPlaying && (
+                  {isActive && state.isPlaying && (
                     <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-gold-400" />
                   )}
                 </button>

@@ -9,6 +9,9 @@ export interface MusicTrack {
   melody: number[];
 }
 
+export type MusicMode = "auto" | "manual";
+export type MusicContext = "menu" | "match";
+
 export const MUSIC_TRACKS: MusicTrack[] = [
   {
     id: "jingle-bells-cozy",
@@ -59,11 +62,22 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   },
 ];
 
+const MENU_PLAYLIST_IDS = [
+  "jingle-bells-cozy",
+  "wish-background-musicbox",
+] as const;
+const MATCH_TRACK_ID = "deck-the-halls-upbeat";
+
 const TRACK_KEY = "santaseek_music_track";
 const VOLUME_KEY = "santaseek_music_volume";
+const MODE_KEY = "santaseek_music_mode";
+const ENABLED_KEY = "santaseek_music_enabled";
 
 export interface MusicState {
   isPlaying: boolean;
+  enabled: boolean;
+  mode: MusicMode;
+  context: MusicContext;
   trackId: string;
   volume: number;
   usingFallback: boolean;
@@ -75,9 +89,14 @@ class MusicPlayer {
   private audio: HTMLAudioElement | null = null;
   private loadedSrc: string | null = null;
   private trackId: string;
+  private mode: MusicMode;
+  private context: MusicContext = "menu";
+  private menuTrackIndex = 0;
   private volume: number;
+  private enabled: boolean;
   private isPlaying = false;
   private usingFallback = false;
+  private unlockCleanup: (() => void) | null = null;
   private listeners = new Set<Listener>();
 
   // Web Audio music-box fallback state
@@ -87,8 +106,33 @@ class MusicPlayer {
   private noteIndex = 0;
 
   constructor() {
-    this.trackId = this.readTrackId();
+    this.mode = this.readMode();
+    this.enabled = this.readEnabled();
+    this.trackId =
+      this.mode === "auto"
+        ? MENU_PLAYLIST_IDS[0]
+        : this.readTrackId();
     this.volume = this.readVolume();
+  }
+
+  private readMode(): MusicMode {
+    try {
+      const saved = localStorage.getItem(MODE_KEY);
+      if (saved === "manual" || saved === "auto") return saved;
+    } catch {
+      // Ignore storage errors.
+    }
+    return "auto";
+  }
+
+  private readEnabled(): boolean {
+    try {
+      const saved = localStorage.getItem(ENABLED_KEY);
+      if (saved === "false") return false;
+    } catch {
+      // Ignore storage errors.
+    }
+    return true;
   }
 
   private readTrackId(): string {
@@ -121,8 +165,23 @@ class MusicPlayer {
     }
   }
 
+  private getResolvedTrackId(): string {
+    if (this.mode === "manual") {
+      return this.trackId;
+    }
+    if (this.context === "match") {
+      return MATCH_TRACK_ID;
+    }
+    return MENU_PLAYLIST_IDS[this.menuTrackIndex % MENU_PLAYLIST_IDS.length];
+  }
+
   private getCurrentTrack(): MusicTrack {
-    return MUSIC_TRACKS.find((t) => t.id === this.trackId) ?? MUSIC_TRACKS[0];
+    const activeId = this.getResolvedTrackId();
+    return MUSIC_TRACKS.find((t) => t.id === activeId) ?? MUSIC_TRACKS[0];
+  }
+
+  private shouldLoopAudio(): boolean {
+    return this.mode === "manual" || this.context === "match";
   }
 
   private ensureAudioElement(): HTMLAudioElement | null {
@@ -131,18 +190,56 @@ class MusicPlayer {
     }
     if (!this.audio) {
       const el = new Audio();
-      // Critical: avoid preloading ~21 MB of MP3 audio on initial page load.
+      // Keep non-playing tracks unloaded to avoid ~21 MB initial fetch.
       el.preload = "none";
-      el.loop = true;
+      el.loop = this.shouldLoopAudio();
       el.volume = this.volume;
+
+      el.addEventListener("ended", () => {
+        if (!this.enabled || this.shouldLoopAudio()) return;
+        this.menuTrackIndex = (this.menuTrackIndex + 1) % MENU_PLAYLIST_IDS.length;
+        this.trackId = MENU_PLAYLIST_IDS[this.menuTrackIndex];
+        void this.play();
+      });
+
       el.addEventListener("error", () => {
-        if (this.isPlaying) {
+        if (this.enabled && this.isPlaying) {
           this.startSynthFallback();
         }
       });
       this.audio = el;
     }
     return this.audio;
+  }
+
+  private clearAutoplayUnlock(): void {
+    if (this.unlockCleanup) {
+      this.unlockCleanup();
+      this.unlockCleanup = null;
+    }
+  }
+
+  private registerAutoplayUnlock(): void {
+    if (typeof window === "undefined" || this.unlockCleanup) return;
+
+    const unlock = (event: Event) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.("[data-music-control]")) {
+        this.clearAutoplayUnlock();
+        return;
+      }
+      this.clearAutoplayUnlock();
+      if (this.enabled && !this.isPlaying) {
+        void this.play();
+      }
+    };
+
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+    this.unlockCleanup = () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
   }
 
   private startSynthFallback(): void {
@@ -180,6 +277,18 @@ class MusicPlayer {
       const freq = track.melody[this.noteIndex % track.melody.length];
       this.noteIndex += 1;
 
+      if (
+        this.mode === "auto" &&
+        this.context === "menu" &&
+        this.noteIndex >= track.melody.length
+      ) {
+        this.noteIndex = 0;
+        this.menuTrackIndex =
+          (this.menuTrackIndex + 1) % MENU_PLAYLIST_IDS.length;
+        this.trackId = MENU_PLAYLIST_IDS[this.menuTrackIndex];
+        this.emit();
+      }
+
       if (freq > 0) {
         const now = this.synthCtx.currentTime;
         const osc = this.synthCtx.createOscillator();
@@ -216,7 +325,10 @@ class MusicPlayer {
   getState(): MusicState {
     return {
       isPlaying: this.isPlaying,
-      trackId: this.trackId,
+      enabled: this.enabled,
+      mode: this.mode,
+      context: this.context,
+      trackId: this.getResolvedTrackId(),
       volume: this.volume,
       usingFallback: this.usingFallback,
     };
@@ -230,8 +342,46 @@ class MusicPlayer {
     };
   }
 
+  initAutoStart(): void {
+    if (this.enabled && !this.isPlaying) {
+      void this.play();
+    }
+  }
+
+  setContext(nextContext: MusicContext): void {
+    if (this.context === nextContext) return;
+    this.context = nextContext;
+
+    if (this.mode !== "auto") {
+      this.emit();
+      return;
+    }
+
+    const nextTrackId = this.getResolvedTrackId();
+    this.trackId = nextTrackId;
+
+    if (this.enabled) {
+      if (this.isPlaying) {
+        void this.play();
+      } else {
+        this.emit();
+      }
+    } else {
+      this.emit();
+    }
+  }
+
   async play(): Promise<void> {
+    this.clearAutoplayUnlock();
+    this.enabled = true;
+    try {
+      localStorage.setItem(ENABLED_KEY, "true");
+    } catch {
+      // Ignore storage errors.
+    }
+
     const track = this.getCurrentTrack();
+    this.trackId = track.id;
     this.isPlaying = true;
     this.stopSynthFallback();
 
@@ -241,6 +391,7 @@ class MusicPlayer {
       return;
     }
 
+    audio.loop = this.shouldLoopAudio();
     if (this.loadedSrc !== track.src) {
       audio.src = track.src;
       this.loadedSrc = track.src;
@@ -254,6 +405,7 @@ class MusicPlayer {
       const name = err instanceof Error ? err.name : "";
       if (name === "NotAllowedError") {
         this.isPlaying = false;
+        this.registerAutoplayUnlock();
         this.emit();
         return;
       }
@@ -262,6 +414,13 @@ class MusicPlayer {
   }
 
   pause(): void {
+    this.clearAutoplayUnlock();
+    this.enabled = false;
+    try {
+      localStorage.setItem(ENABLED_KEY, "false");
+    } catch {
+      // Ignore storage errors.
+    }
     this.isPlaying = false;
     this.audio?.pause();
     this.stopSynthFallback();
@@ -276,20 +435,33 @@ class MusicPlayer {
     }
   }
 
+  setAutoMode(): void {
+    this.mode = "auto";
+    try {
+      localStorage.setItem(MODE_KEY, "auto");
+    } catch {
+      // Ignore storage errors.
+    }
+    this.trackId = this.getResolvedTrackId();
+    if (this.enabled) {
+      void this.play();
+    } else {
+      this.emit();
+    }
+  }
+
   selectTrack(trackId: string): void {
     if (!MUSIC_TRACKS.some((t) => t.id === trackId)) return;
+    this.mode = "manual";
     this.trackId = trackId;
     try {
+      localStorage.setItem(MODE_KEY, "manual");
       localStorage.setItem(TRACK_KEY, trackId);
     } catch {
       // Ignore storage errors.
     }
 
-    if (this.isPlaying) {
-      void this.play();
-    } else {
-      this.emit();
-    }
+    void this.play();
   }
 
   setVolume(volume: number): void {

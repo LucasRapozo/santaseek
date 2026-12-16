@@ -1,8 +1,15 @@
 const MUTE_STORAGE_KEY = "santaseek_muted";
 
+const SFX_PATHS = {
+  HO_HO_HO: "/audio/sfx/ho-ho-ho.mp3",
+  BLIZZARD_WIND: "/audio/sfx/blizzard-wind.mp3",
+  SCENE_SWITCH: "/audio/sfx/scene-switch.mp3",
+} as const;
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean;
+  private failedSfxUrls = new Set<string>();
 
   constructor() {
     this.muted = this.readStoredMute();
@@ -72,6 +79,89 @@ class SoundEngine {
     osc.stop(now + durationSec + 0.02);
   }
 
+  private playSfxFileWithFallback(
+    src: string,
+    volume: number,
+    fallback: () => void,
+    options?: { maxDurationMs?: number; fadeOutMs?: number }
+  ): void {
+    if (this.muted) return;
+
+    if (
+      typeof window === "undefined" ||
+      typeof Audio === "undefined" ||
+      this.failedSfxUrls.has(src)
+    ) {
+      fallback();
+      return;
+    }
+
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.volume = Math.min(1, Math.max(0, volume));
+    audio.src = src;
+
+    let settled = false;
+    let fadeTimer: number | null = null;
+    let stopTimer: number | null = null;
+
+    const cleanupTimers = () => {
+      if (fadeTimer !== null) {
+        window.clearInterval(fadeTimer);
+        fadeTimer = null;
+      }
+      if (stopTimer !== null) {
+        window.clearTimeout(stopTimer);
+        stopTimer = null;
+      }
+    };
+
+    const triggerFallback = () => {
+      if (settled) return;
+      settled = true;
+      cleanupTimers();
+      this.failedSfxUrls.add(src);
+      fallback();
+    };
+
+    audio.addEventListener("error", triggerFallback, { once: true });
+
+    void audio
+      .play()
+      .then(() => {
+        if (settled) return;
+        if (options?.maxDurationMs) {
+          const maxMs = options.maxDurationMs;
+          const fadeMs = Math.min(maxMs, options.fadeOutMs ?? 600);
+          const fadeStartDelay = Math.max(0, maxMs - fadeMs);
+
+          stopTimer = window.setTimeout(() => {
+            const startVol = audio.volume;
+            const steps = 12;
+            let step = 0;
+            fadeTimer = window.setInterval(() => {
+              step += 1;
+              const ratio = Math.max(0, 1 - step / steps);
+              audio.volume = startVol * ratio;
+              if (step >= steps) {
+                cleanupTimers();
+                audio.pause();
+                audio.currentTime = 0;
+              }
+            }, Math.max(20, Math.round(fadeMs / steps)));
+          }, fadeStartDelay);
+        }
+      })
+      .catch((err) => {
+        const name = err instanceof Error ? err.name : "";
+        if (name === "NotAllowedError") {
+          cleanupTimers();
+          return;
+        }
+        triggerFallback();
+      });
+  }
+
   isMuted(): boolean {
     return this.muted;
   }
@@ -121,6 +211,45 @@ class SoundEngine {
     });
   }
 
+  playSceneSwitch(): void {
+    this.playSfxFileWithFallback(SFX_PATHS.SCENE_SWITCH, 0.6, () => {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+
+      // Soft airy whoosh + sparkling crystal bell
+      const dur = 0.36;
+      const bufferSize = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(600, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(2400, ctx.currentTime + dur);
+      filter.Q.setValueAtTime(2.6, ctx.currentTime);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(ctx.currentTime);
+      noise.stop(ctx.currentTime + dur + 0.02);
+
+      this.playTone(1318.5, 1318.5, 0.22, "sine", 0.085, 0.06);
+      this.playTone(1975.5, 1975.5, 0.26, "sine", 0.065, 0.13);
+    });
+  }
+
   playRoundEnd(): void {
     const fanfare = [392.0, 523.25, 659.25, 783.99];
     fanfare.forEach((freq, idx) => {
@@ -141,89 +270,119 @@ class SoundEngine {
   }
 
   playSantaLaugh(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    this.playSfxFileWithFallback(SFX_PATHS.HO_HO_HO, 0.65, () => {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
 
-    const syllables = [
-      { delay: 0, startFreq: 148, endFreq: 118, dur: 0.19 },
-      { delay: 0.23, startFreq: 138, endFreq: 108, dur: 0.19 },
-      { delay: 0.46, startFreq: 130, endFreq: 92, dur: 0.28 },
-    ];
+      const syllables = [
+        { delay: 0, startFreq: 148, endFreq: 118, dur: 0.19 },
+        { delay: 0.23, startFreq: 138, endFreq: 108, dur: 0.19 },
+        { delay: 0.46, startFreq: 130, endFreq: 92, dur: 0.28 },
+      ];
 
-    for (const s of syllables) {
-      const start = ctx.currentTime + s.delay;
-      const osc = ctx.createOscillator();
-      const subOsc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
+      for (const s of syllables) {
+        const start = ctx.currentTime + s.delay;
+        const osc = ctx.createOscillator();
+        const subOsc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
 
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(s.startFreq, start);
-      osc.frequency.exponentialRampToValueAtTime(s.endFreq, start + s.dur);
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(s.startFreq, start);
+        osc.frequency.exponentialRampToValueAtTime(s.endFreq, start + s.dur);
 
-      subOsc.type = "triangle";
-      subOsc.frequency.setValueAtTime(s.startFreq * 0.5, start);
-      subOsc.frequency.exponentialRampToValueAtTime(
-        s.endFreq * 0.5,
-        start + s.dur
-      );
+        subOsc.type = "triangle";
+        subOsc.frequency.setValueAtTime(s.startFreq * 0.5, start);
+        subOsc.frequency.exponentialRampToValueAtTime(
+          s.endFreq * 0.5,
+          start + s.dur
+        );
 
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(620, start);
-      filter.Q.setValueAtTime(3.2, start);
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(620, start);
+        filter.Q.setValueAtTime(3.2, start);
 
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.14, start + 0.035);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + s.dur);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.14, start + 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + s.dur);
 
-      osc.connect(filter);
-      subOsc.connect(filter);
-      filter.connect(gain);
-      gain.connect(ctx.destination);
+        osc.connect(filter);
+        subOsc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
 
-      osc.start(start);
-      subOsc.start(start);
-      osc.stop(start + s.dur + 0.02);
-      subOsc.stop(start + s.dur + 0.02);
-    }
+        osc.start(start);
+        subOsc.start(start);
+        osc.stop(start + s.dur + 0.02);
+        subOsc.stop(start + s.dur + 0.02);
+      }
+    });
   }
 
   playBlizzard(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    this.playSfxFileWithFallback(
+      SFX_PATHS.BLIZZARD_WIND,
+      0.55,
+      () => {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
 
-    const dur = 0.55;
-    const bufferSize = Math.floor(ctx.sampleRate * dur);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+        // 5s howling blizzard wind synthesis with dual sweeping bandpass filters
+        const dur = 5.0;
+        const now = ctx.currentTime;
+        const bufferSize = Math.floor(ctx.sampleRate * dur);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
 
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+        const noiseA = ctx.createBufferSource();
+        noiseA.buffer = buffer;
+        const noiseB = ctx.createBufferSource();
+        noiseB.buffer = buffer;
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(420, ctx.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(
-      1150,
-      ctx.currentTime + dur * 0.45
+        const lowWind = ctx.createBiquadFilter();
+        lowWind.type = "bandpass";
+        lowWind.Q.setValueAtTime(3.5, now);
+        lowWind.frequency.setValueAtTime(280, now);
+        lowWind.frequency.linearRampToValueAtTime(640, now + 1.1);
+        lowWind.frequency.linearRampToValueAtTime(340, now + 2.4);
+        lowWind.frequency.linearRampToValueAtTime(760, now + 3.6);
+        lowWind.frequency.linearRampToValueAtTime(260, now + dur);
+
+        const howlWind = ctx.createBiquadFilter();
+        howlWind.type = "bandpass";
+        howlWind.Q.setValueAtTime(7.5, now);
+        howlWind.frequency.setValueAtTime(520, now);
+        howlWind.frequency.exponentialRampToValueAtTime(1180, now + 1.35);
+        howlWind.frequency.exponentialRampToValueAtTime(540, now + 2.75);
+        howlWind.frequency.exponentialRampToValueAtTime(1060, now + 3.85);
+        howlWind.frequency.exponentialRampToValueAtTime(410, now + dur);
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.linearRampToValueAtTime(0.14, now + 0.35);
+        masterGain.gain.setValueAtTime(0.13, now + 3.9);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        const howlGain = ctx.createGain();
+        howlGain.gain.setValueAtTime(0.42, now);
+
+        noiseA.connect(lowWind);
+        lowWind.connect(masterGain);
+        noiseB.connect(howlWind);
+        howlWind.connect(howlGain);
+        howlGain.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        noiseA.start(now);
+        noiseB.start(now);
+        noiseA.stop(now + dur + 0.03);
+        noiseB.stop(now + dur + 0.03);
+      },
+      { maxDurationMs: 5000, fadeOutMs: 900 }
     );
-    filter.frequency.exponentialRampToValueAtTime(380, ctx.currentTime + dur);
-    filter.Q.setValueAtTime(2.0, ctx.currentTime);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.11, ctx.currentTime + 0.09);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    noise.start(ctx.currentTime);
-    noise.stop(ctx.currentTime + dur + 0.02);
   }
 }
 
