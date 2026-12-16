@@ -1,0 +1,326 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  Crown,
+  Medal,
+  RotateCcw,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
+import { GAME_CONSTANTS, type RoomStateSnapshot } from "../../shared/types";
+import { getMapById } from "../data/maps";
+import { getPropById } from "../data/props";
+import { useI18n } from "../i18n/I18nContext";
+import { InteractiveMap, type RenderPlacement } from "./InteractiveMap";
+
+interface RoundResultsPhaseProps {
+  roomState: RoomStateSnapshot;
+  playerId: string;
+  onNextRound: () => void;
+  onResetMatch: () => void;
+  onBackToLobby: () => void;
+}
+
+export function RoundResultsPhase({
+  roomState,
+  playerId,
+  onNextRound,
+  onResetMatch,
+  onBackToLobby,
+}: RoundResultsPhaseProps) {
+  const { locale, t } = useI18n();
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+
+  const map = useMemo(
+    () => getMapById(roomState.settings.mapId),
+    [roomState.settings.mapId]
+  );
+
+  const me = roomState.players.find((p) => p.id === playerId);
+  const isHost = me?.isHost ?? false;
+  const connectedCount = roomState.players.filter((p) => p.connected).length;
+  const canContinue = connectedCount >= GAME_CONSTANTS.MIN_PLAYERS_TO_START;
+  const results = roomState.roundResults;
+
+  const playerNames = useMemo(
+    () => new Map(roomState.players.map((p) => [p.id, p.name])),
+    [roomState.players]
+  );
+
+  const renderPlacements: RenderPlacement[] = useMemo(() => {
+    return roomState.placements.map((p) => ({
+      playerId: p.playerId,
+      playerName: playerNames.get(p.playerId),
+      propId: p.propId,
+      x: p.x,
+      y: p.y,
+      rotation: p.rotation,
+      variant: p.found ? "found" : "survivor",
+      highlighted: selectedPlayerId === p.playerId,
+      isSelf: p.playerId === playerId,
+    }));
+  }, [roomState.placements, playerNames, selectedPlayerId, playerId]);
+
+  const sortedStandings = useMemo(() => {
+    return [...roomState.players].sort((a, b) => b.score - a.score);
+  }, [roomState.players]);
+
+  const champion = sortedStandings[0];
+
+  if (!results) return null;
+
+  return (
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:px-5">
+      {/* Header Summary Banner */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-400/35 bg-gradient-to-r from-pine-900/95 via-pine-900/85 to-crimson-500/15 px-5 py-4 shadow-xl backdrop-blur-md">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-gold-400/40 bg-gold-400/15 px-2.5 py-0.5 text-xs font-bold text-gold-300">
+              {t("results.roundOver", { round: results.roundNumber })}
+            </span>
+            {results.isMatchComplete && champion && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-gold-300 bg-gold-400/25 px-3 py-0.5 text-xs font-bold text-gold-300">
+                <Crown className="h-3.5 w-3.5" />
+                <span>
+                  {t("results.matchComplete", { winner: champion.name })}
+                </span>
+              </span>
+            )}
+          </div>
+          <h1 className="mt-1.5 font-display text-xl font-bold text-snow-50 sm:text-2xl">
+            {results.allFound
+              ? t("results.allFoundTitle")
+              : t("results.survivorsTitle", { count: results.survivedCount })}
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs font-semibold">
+          <div className="rounded-xl border border-snow-50/15 bg-pine-950/65 px-3 py-2 text-center">
+            <span className="block text-[10px] text-snow-50/60 uppercase">
+              {t("results.legendFound")}
+            </span>
+            <span className="font-mono text-base font-bold text-emerald-300">
+              {results.foundCount}/{results.totalHiders}
+            </span>
+          </div>
+          <div className="rounded-xl border border-gold-400/30 bg-pine-950/65 px-3 py-2 text-center">
+            <span className="block text-[10px] text-snow-50/60 uppercase">
+              {t("results.legendSurvived")}
+            </span>
+            <span className="font-mono text-base font-bold text-gold-300">
+              {results.survivedCount}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Split Layout: Reveal Map + Scoreboards */}
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-12">
+        {/* Left: Full Reveal Map */}
+        <section className="relative h-[420px] sm:h-[520px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
+          <InteractiveMap map={map} placements={renderPlacements} />
+
+          {/* Map Legend */}
+          <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-3 rounded-xl border border-snow-50/15 bg-pine-950/85 px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md">
+            <span className="flex items-center gap-1.5 text-gold-300">
+              <span className="h-2.5 w-2.5 rounded-full bg-gold-400 shadow-[0_0_8px_rgba(232,184,91,0.9)]" />
+              {t("results.legendSurvived")}
+            </span>
+            <span className="flex items-center gap-1.5 text-emerald-300">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              {t("results.legendFound")}
+            </span>
+          </div>
+        </section>
+
+        {/* Right: Round Breakdown + Leaderboard + Host Controls */}
+        <aside className="flex flex-col gap-4 lg:col-span-5">
+          {/* Round Scores */}
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-snow-50">
+              <Sparkles className="h-4 w-4 text-gold-300" />
+              <span>{t("results.roundScores")}</span>
+            </h2>
+
+            <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+              {results.scores.map((entry) => {
+                const prop = getPropById(entry.propId);
+                const isHider = entry.role === "hider";
+                const isSelected = selectedPlayerId === entry.playerId;
+
+                let detailText = "";
+                if (isHider) {
+                  detailText = entry.survivedFullRound
+                    ? t("results.detailSurvivedFull")
+                    : t("results.detailFoundAt", {
+                        sec: Math.round((entry.survivedMs ?? 0) / 1000),
+                      });
+                } else {
+                  detailText = t("results.detailSeekerFinds", {
+                    count: entry.findsCount ?? 0,
+                  });
+                  if ((entry.speedBonus ?? 0) > 0) {
+                    detailText += ` • ${t("results.detailSpeedBonus", {
+                      bonus: entry.speedBonus ?? 0,
+                    })}`;
+                  }
+                }
+
+                return (
+                  <div
+                    key={entry.playerId}
+                    onMouseEnter={() =>
+                      isHider ? setSelectedPlayerId(entry.playerId) : undefined
+                    }
+                    onMouseLeave={() => setSelectedPlayerId(null)}
+                    onClick={() =>
+                      isHider
+                        ? setSelectedPlayerId((prev) =>
+                            prev === entry.playerId ? null : entry.playerId
+                          )
+                        : undefined
+                    }
+                    className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition ${
+                      isHider ? "cursor-pointer" : ""
+                    } ${
+                      isSelected
+                        ? "border-gold-400 bg-gold-400/15"
+                        : "border-snow-50/10 bg-pine-950/55 hover:border-snow-50/25"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={prop.imageUrl}
+                        alt={prop.name[locale]}
+                        className="h-7 w-7 shrink-0 object-contain"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-bold text-snow-50">
+                            {entry.playerName}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              entry.role === "seeker"
+                                ? "bg-crimson-500/25 text-crimson-200"
+                                : "bg-emerald-500/20 text-emerald-200"
+                            }`}
+                          >
+                            {entry.role === "seeker"
+                              ? t("results.roleSeeker")
+                              : t("results.roleHider")}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] text-snow-50/60">
+                          {detailText}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="shrink-0 font-mono text-sm font-bold text-gold-300">
+                      +{entry.pointsEarned}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Overall Leaderboard */}
+          <section className="flex-1 rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-snow-50">
+              <Trophy className="h-4 w-4 text-gold-300" />
+              <span>{t("results.leaderboard")}</span>
+            </h2>
+
+            <div className="mt-3 max-h-52 space-y-1.5 overflow-y-auto pr-1">
+              {sortedStandings.map((player, index) => {
+                const prop = getPropById(player.propId);
+                const isSelf = player.id === playerId;
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${
+                      isSelf
+                        ? "border-gold-400/45 bg-gold-400/10"
+                        : "border-snow-50/10 bg-pine-950/55"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pine-800 text-xs font-bold">
+                        {index === 0 ? (
+                          <Crown className="h-3.5 w-3.5 text-gold-300" />
+                        ) : index === 1 ? (
+                          <Medal className="h-3.5 w-3.5 text-slate-300" />
+                        ) : index === 2 ? (
+                          <Award className="h-3.5 w-3.5 text-amber-500" />
+                        ) : (
+                          <span className="text-snow-50/60">{index + 1}</span>
+                        )}
+                      </span>
+                      <img
+                        src={prop.imageUrl}
+                        alt={prop.name[locale]}
+                        className="h-6 w-6 shrink-0 object-contain"
+                      />
+                      <span className="truncate text-xs font-semibold text-snow-50">
+                        {player.name}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs font-bold text-gold-300">
+                      {t("lobby.pts", { score: player.score })}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Host Controls */}
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/90 p-4 shadow-xl backdrop-blur-md">
+            {isHost ? (
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                {results.isMatchComplete ? (
+                  <button
+                    type="button"
+                    disabled={!canContinue}
+                    onClick={onResetMatch}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-crimson-500 px-4 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>{t("results.newMatch")}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!canContinue}
+                    onClick={onNextRound}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-crimson-500 px-4 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+                  >
+                    <span>{t("results.nextRound")}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onBackToLobby}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-snow-50/20 bg-pine-950/70 px-4 py-3 text-sm font-semibold text-snow-50/90 transition hover:border-gold-400/50 hover:text-snow-50"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>{t("results.backToLobby")}</span>
+                </button>
+              </div>
+            ) : (
+              <p className="py-1 text-center text-xs font-medium text-snow-50/70">
+                {t("results.waitingHost")}
+              </p>
+            )}
+          </section>
+        </aside>
+      </div>
+    </main>
+  );
+}

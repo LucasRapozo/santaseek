@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_CONSTANTS, type RoomPhase, type SystemEventCode } from "../shared/types";
+import { ConnectionBanner } from "./components/ConnectionBanner";
 import { Header } from "./components/Header";
 import { HidingPhase } from "./components/HidingPhase";
 import { HomeScreen } from "./components/HomeScreen";
 import { LobbyScreen } from "./components/LobbyScreen";
+import { RoundResultsPhase } from "./components/RoundResultsPhase";
 import { SeekingPhase } from "./components/SeekingPhase";
+import { Snowfall } from "./components/Snowfall";
 import { ToastContainer, type ToastItem, type ToastVariant } from "./components/ToastContainer";
 import { getPropById } from "./data/props";
 import { I18nProvider, useI18n } from "./i18n/I18nContext";
@@ -14,6 +17,15 @@ import { soundEngine } from "./utils/sound";
 
 const NAME_STORAGE_KEY = "santaseek_player_name";
 const PROP_STORAGE_KEY = "santaseek_prop_id";
+const SNOW_STORAGE_KEY = "santaseek_snow";
+
+function loadStoredSnow(): boolean {
+  try {
+    return localStorage.getItem(SNOW_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
 
 function loadStoredName(): string {
   try {
@@ -38,7 +50,7 @@ function SantaSeekApp() {
   const [playerName, setPlayerName] = useState<string>(loadStoredName);
   const [propId, setPropId] = useState<string>(loadStoredPropId);
   const [isMuted, setIsMuted] = useState<boolean>(() => soundEngine.isMuted());
-  const [snowEnabled, setSnowEnabled] = useState(true);
+  const [snowEnabled, setSnowEnabled] = useState<boolean>(loadStoredSnow);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const prevPhaseRef = useRef<RoomPhase | null>(null);
   const playerIdRef = useRef<string>("");
@@ -161,16 +173,34 @@ function SantaSeekApp() {
     setRoomCode(null);
   };
 
+  const handleToggleSnow = () => {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SNOW_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage failures.
+      }
+      return next;
+    });
+  };
+
   return (
-    <div className="flex min-h-dvh flex-col bg-pine-950 text-snow-50">
+    <div className="relative flex min-h-dvh flex-col bg-pine-950 text-snow-50">
+      <Snowfall enabled={snowEnabled} />
+
       <Header
         roomCode={roomCode}
         isMuted={isMuted}
         onToggleMute={() => setIsMuted(soundEngine.toggleMute())}
         snowEnabled={snowEnabled}
-        onToggleSnow={() => setSnowEnabled((s) => !s)}
+        onToggleSnow={handleToggleSnow}
         onLeaveRoom={handleLeaveRoom}
       />
+
+      {roomCode && roomState && (
+        <ConnectionBanner status={connectionStatus} onReconnect={reconnect} />
+      )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
@@ -237,15 +267,15 @@ function SantaSeekApp() {
           onSeekClick={actions.seekClick}
           onForceEndRound={actions.forceEndRound}
         />
-      ) : (
-        <main className="flex flex-1 items-center justify-center px-4 text-center">
-          <div className="rounded-2xl border border-gold-400/25 bg-pine-900/80 p-6">
-            <p className="font-display text-xl font-bold">
-              Phase: {roomState.phase}
-            </p>
-          </div>
-        </main>
-      )}
+      ) : roomState.phase === "ROUND_RESULTS" ? (
+        <RoundResultsPhase
+          roomState={roomState}
+          playerId={playerId}
+          onNextRound={actions.nextRound}
+          onResetMatch={actions.resetMatch}
+          onBackToLobby={actions.backToLobby}
+        />
+      ) : null}
     </div>
   );
 }
