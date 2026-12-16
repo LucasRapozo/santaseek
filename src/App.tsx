@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { GAME_CONSTANTS, type SystemEventCode } from "../shared/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GAME_CONSTANTS, type RoomPhase, type SystemEventCode } from "../shared/types";
 import { Header } from "./components/Header";
 import { HidingPhase } from "./components/HidingPhase";
 import { HomeScreen } from "./components/HomeScreen";
 import { LobbyScreen } from "./components/LobbyScreen";
+import { SeekingPhase } from "./components/SeekingPhase";
 import { ToastContainer, type ToastItem, type ToastVariant } from "./components/ToastContainer";
 import { getPropById } from "./data/props";
 import { I18nProvider, useI18n } from "./i18n/I18nContext";
 import { useRoomConnection, type SeekResultPayload } from "./hooks/useRoomConnection";
 import { getRoomCodeFromUrl, setRoomCodeInUrl } from "./utils/roomCode";
+import { soundEngine } from "./utils/sound";
 
 const NAME_STORAGE_KEY = "santaseek_player_name";
 const PROP_STORAGE_KEY = "santaseek_prop_id";
@@ -35,9 +37,11 @@ function SantaSeekApp() {
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState<string>(loadStoredName);
   const [propId, setPropId] = useState<string>(loadStoredPropId);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [snowEnabled, setSnowEnabled] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const prevPhaseRef = useRef<RoomPhase | null>(null);
+  const playerIdRef = useRef<string>("");
 
   const pushToast = useCallback((message: string, variant: ToastVariant = "info") => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -53,16 +57,21 @@ function SantaSeekApp() {
 
   const handleSeekResult = useCallback(
     (msg: SeekResultPayload) => {
-      if (msg.hit && msg.hiderName && msg.propId) {
-        const prop = getPropById(msg.propId);
-        pushToast(
-          t("toast.found", {
-            seeker: msg.seekerName,
-            prop: prop.name[locale],
-            hider: msg.hiderName,
-          }),
-          "hit"
-        );
+      if (msg.hit) {
+        soundEngine.playHit();
+        if (msg.hiderName && msg.propId) {
+          const prop = getPropById(msg.propId);
+          pushToast(
+            t("toast.found", {
+              seeker: msg.seekerName,
+              prop: prop.name[locale],
+              hider: msg.hiderName,
+            }),
+            "hit"
+          );
+        }
+      } else {
+        soundEngine.playMiss(msg.seekerId !== playerIdRef.current);
       }
     },
     [locale, pushToast, t]
@@ -103,7 +112,7 @@ function SantaSeekApp() {
     [pushToast]
   );
 
-  const { roomState, connectionStatus, playerId, clockOffset, actions, reconnect } =
+  const { roomState, connectionStatus, playerId, clockOffset, recentPings, actions, reconnect } =
     useRoomConnection({
       roomCode,
       playerName: playerName.trim() || "Noel",
@@ -112,6 +121,21 @@ function SantaSeekApp() {
       onSystemEvent: handleSystemEvent,
       onErrorMessage: handleErrorMessage,
     });
+
+  playerIdRef.current = playerId;
+
+  useEffect(() => {
+    const nextPhase = roomState?.phase ?? null;
+    const prevPhase = prevPhaseRef.current;
+    if (nextPhase && prevPhase && nextPhase !== prevPhase) {
+      if (nextPhase === "HIDING" || nextPhase === "SEEKING") {
+        soundEngine.playPhaseStart();
+      } else if (nextPhase === "ROUND_RESULTS") {
+        soundEngine.playRoundEnd();
+      }
+    }
+    prevPhaseRef.current = nextPhase;
+  }, [roomState?.phase]);
 
   useEffect(() => {
     setRoomCodeInUrl(roomCode);
@@ -142,7 +166,7 @@ function SantaSeekApp() {
       <Header
         roomCode={roomCode}
         isMuted={isMuted}
-        onToggleMute={() => setIsMuted((m) => !m)}
+        onToggleMute={() => setIsMuted(soundEngine.toggleMute())}
         snowEnabled={snowEnabled}
         onToggleSnow={() => setSnowEnabled((s) => !s)}
         onLeaveRoom={handleLeaveRoom}
@@ -201,6 +225,17 @@ function SantaSeekApp() {
           clockOffset={clockOffset}
           onSetPlacement={actions.setPlacement}
           onConfirmPlacement={actions.confirmPlacement}
+          onPlayPlace={() => soundEngine.playPlace()}
+          onPlayConfirm={() => soundEngine.playConfirm()}
+        />
+      ) : roomState.phase === "SEEKING" ? (
+        <SeekingPhase
+          roomState={roomState}
+          playerId={playerId}
+          clockOffset={clockOffset}
+          recentPings={recentPings}
+          onSeekClick={actions.seekClick}
+          onForceEndRound={actions.forceEndRound}
         />
       ) : (
         <main className="flex flex-1 items-center justify-center px-4 text-center">
