@@ -97,17 +97,42 @@ export function SeekingPhase({
   );
 
   const renderPlacements: RenderPlacement[] = useMemo(() => {
-    return roomState.placements.map((p) => ({
-      playerId: p.playerId,
-      playerName: playerNames.get(p.playerId),
-      propId: p.propId,
-      x: p.x,
-      y: p.y,
-      rotation: p.rotation,
-      variant: p.found ? "found" : "spectator-hidden",
-      isSelf: p.playerId === playerId,
-    }));
-  }, [roomState.placements, playerNames, playerId]);
+    return roomState.placements.map((p) => {
+      if (p.found) {
+        return {
+          playerId: p.playerId,
+          playerName: playerNames.get(p.playerId),
+          propId: p.propId,
+          x: p.x,
+          y: p.y,
+          rotation: p.rotation,
+          variant: "found",
+          isSelf: p.playerId === playerId,
+        };
+      }
+      if (isSeeker || !isActiveHider) {
+        return {
+          playerId: p.playerId,
+          propId: p.propId,
+          x: p.x,
+          y: p.y,
+          rotation: p.rotation,
+          variant: "seeker-hidden",
+          isSelf: false,
+        };
+      }
+      return {
+        playerId: p.playerId,
+        playerName: playerNames.get(p.playerId),
+        propId: p.propId,
+        x: p.x,
+        y: p.y,
+        rotation: p.rotation,
+        variant: "spectator-hidden",
+        isSelf: p.playerId === playerId,
+      };
+    });
+  }, [roomState.placements, playerNames, playerId, isSeeker, isActiveHider]);
 
   const handleMapClick = (x: number, y: number) => {
     if (!isSeeker || isOnCooldown) return;

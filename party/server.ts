@@ -1043,7 +1043,8 @@ export default class SantaSeekServer implements Party.Server {
     const isActiveHider = this.activeHiderIds.has(viewerId);
     const isSeeker = viewerId === this.seekerId;
 
-    // Anti-cheat filtering: never leak unfound coordinates to the seeker or late joiners.
+    // Anti-cheat filtering: hide all placements from the seeker during HIDING,
+    // and anonymize unfound placements during SEEKING so props render visually without leaking owner identity.
     let visiblePlacements: PropPlacement[] = [];
     if (this.phase === "HIDING") {
       if (isActiveHider && !isSeeker) {
@@ -1057,9 +1058,22 @@ export default class SantaSeekServer implements Party.Server {
           ...p,
         }));
       } else {
-        visiblePlacements = Array.from(this.placements.values())
-          .filter((p) => p.found)
-          .map((p) => ({ ...p }));
+        visiblePlacements = Array.from(this.placements.values()).map(
+          (p, idx) =>
+            p.found
+              ? { ...p }
+              : {
+                  playerId: `hidden-${idx}`,
+                  propId: p.propId,
+                  x: p.x,
+                  y: p.y,
+                  rotation: p.rotation,
+                  confirmed: true,
+                  found: false,
+                  foundAt: null,
+                  foundBy: null,
+                }
+        );
       }
     } else if (this.phase === "ROUND_RESULTS") {
       visiblePlacements = Array.from(this.placements.values()).map((p) => ({

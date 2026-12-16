@@ -4,7 +4,9 @@ export const TRANSLATIONS = {
   pt: {
     "app.title": "SantaSeek",
     "app.subtitle": "Esconde-Esconde Natalino Multiplayer",
-    "header.copyInvite": "Copiar convite",
+    "header.copyCode": "Copiar código",
+    "header.codeCopied": "Código copiado!",
+    "header.copyInvite": "Copiar link de convite",
     "header.copied": "Link copiado!",
     "header.leave": "Sair",
     "header.mute": "Silenciar sons",
@@ -133,7 +135,9 @@ export const TRANSLATIONS = {
   en: {
     "app.title": "SantaSeek",
     "app.subtitle": "Multiplayer Christmas Hide & Seek",
-    "header.copyInvite": "Copy invite",
+    "header.copyCode": "Copy code",
+    "header.codeCopied": "Code copied!",
+    "header.copyInvite": "Copy invite link",
     "header.copied": "Link copied!",
     "header.leave": "Leave",
     "header.mute": "Mute sounds",

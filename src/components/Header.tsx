@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Globe,
+  Link2,
   LogOut,
   Snowflake,
   TreePine,
@@ -30,14 +31,26 @@ export function Header({
   onLeaveRoom,
 }: HeaderProps) {
   const { locale, setLocale, t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const handleCopyCode = async () => {
+    if (!roomCode) return;
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // Clipboard API fallback not needed if blocked.
+    }
+  };
 
   const handleCopyInvite = async () => {
     if (!roomCode) return;
     try {
       await navigator.clipboard.writeText(buildInviteUrl(roomCode));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopiedInvite(true);
+      window.setTimeout(() => setCopiedInvite(false), 1800);
     } catch {
       // Clipboard API fallback not needed if blocked.
     }
@@ -62,24 +75,40 @@ export function Header({
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           {roomCode && (
-            <button
-              type="button"
-              onClick={handleCopyInvite}
-              className="flex items-center gap-1.5 rounded-lg border border-gold-400/35 bg-pine-900/90 px-2.5 py-1.5 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800"
-              title={t("header.copyInvite")}
-            >
-              <span className="hidden text-snow-50/60 sm:inline">
-                {t("header.roomLabel")}:
-              </span>
-              <span className="font-mono tracking-wider text-snow-50">
-                {roomCode}
-              </span>
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 text-gold-300" />
-              )}
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                className="flex items-center gap-1.5 rounded-lg border border-gold-400/35 bg-pine-900/90 px-2.5 py-1.5 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800"
+                title={copiedCode ? t("header.codeCopied") : t("header.copyCode")}
+              >
+                <span className="hidden text-snow-50/60 sm:inline">
+                  {t("header.roomLabel")}:
+                </span>
+                <span className="font-mono tracking-wider text-snow-50">
+                  {roomCode}
+                </span>
+                {copiedCode ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-gold-300" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyInvite}
+                className="flex items-center gap-1 rounded-lg border border-gold-400/30 bg-pine-900/90 p-1.5 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800 sm:px-2"
+                title={copiedInvite ? t("header.copied") : t("header.copyInvite")}
+                aria-label={t("header.copyInvite")}
+              >
+                {copiedInvite ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5 text-gold-300" />
+                )}
+              </button>
+            </div>
           )}
 
           <button

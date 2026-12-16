@@ -24,6 +24,11 @@
     background-color: var(--color-pine-950);
     color: var(--color-snow-50);
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 @keyframes ping-miss-ripple {

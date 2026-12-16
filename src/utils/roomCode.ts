@@ -51,5 +51,5 @@ export function setRoomCodeInUrl(code: string | null): void {
 
 export function buildInviteUrl(code: string): string {
   if (typeof window === "undefined") return `?room=${code}`;
-  return `${window.location.origin}${window.location.pathname}?room=${code}`;
+  return `${window.location.origin}/?room=${code}`;
 }

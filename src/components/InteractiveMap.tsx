@@ -17,6 +17,7 @@ export type PlacementRenderVariant =
   | "own-draft"
   | "own-confirmed"
   | "other-hider"
+  | "seeker-hidden"
   | "spectator-hidden"
   | "found"
   | "survivor";
@@ -224,10 +225,12 @@ export function InteractiveMap({
                   {placements.map((p) => {
                     const prop = getPropById(p.propId);
                     const isOtherHider = p.variant === "other-hider";
+                    const isSeekerHidden = p.variant === "seeker-hidden";
                     const showLabel =
-                      p.variant === "found" ||
-                      p.variant === "survivor" ||
-                      (p.variant === "spectator-hidden" && p.isSelf);
+                      !isSeekerHidden &&
+                      (p.variant === "found" ||
+                        p.variant === "survivor" ||
+                        (p.variant === "spectator-hidden" && p.isSelf));
 
                     return (
                       <div
@@ -239,7 +242,7 @@ export function InteractiveMap({
                           aspectRatio: "1 / 1",
                           transform: `translate(-50%, -50%) rotate(${p.rotation}deg)`,
                         }}
-                        className={`absolute transition-[transform,opacity] duration-150 ${
+                        className={`pointer-events-none select-none absolute transition-[transform,opacity] duration-150 ${
                           isOtherHider ? "opacity-35" : "opacity-100"
                         } ${p.highlighted ? "z-30 scale-125" : "z-10"}`}
                       >
@@ -274,9 +277,13 @@ export function InteractiveMap({
 
                         <img
                           src={prop.imageUrl}
-                          alt={prop.name[locale]}
+                          alt={isSeekerHidden ? "" : prop.name[locale]}
                           draggable={false}
-                          className="relative h-full w-full object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+                          className={`pointer-events-none select-none relative h-full w-full object-contain ${
+                            isSeekerHidden
+                              ? ""
+                              : "drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
+                          }`}
                         />
 
                         {p.variant === "own-confirmed" && (
