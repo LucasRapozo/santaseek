@@ -36,6 +36,7 @@ interface UseRoomConnectionOptions {
 }
 
 const PLAYER_ID_KEY = "santaseek_player_id";
+const PARTY_NAME = "santa-seek-room";
 const PING_TTL_MS = 2600;
 
 function getOrCreatePlayerId(): string {
@@ -112,6 +113,7 @@ export function useRoomConnection({
 
     const socket = new PartySocket({
       host,
+      party: PARTY_NAME,
       room: roomCode.toLowerCase(),
       id: playerId,
     });

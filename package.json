@@ -6,27 +6,30 @@
   "scripts": {
     "dev": "concurrently -n client,party -c green,yellow \"npm run dev:client\" \"npm run dev:party\"",
     "dev:client": "vite",
-    "dev:party": "partykit dev",
+    "dev:party": "wrangler dev --port 1999",
+    "deploy:party": "wrangler deploy",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.party.json"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
+    "partyserver": "latest",
     "partysocket": "^1.0.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-zoom-pan-pinch": "^3.7.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@tailwindcss/vite": "^4.1.4",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
     "concurrently": "^9.1.2",
-    "partykit": "^0.0.115",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "wrangler": "^4.175.0"
   }
 }

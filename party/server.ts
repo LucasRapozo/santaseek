@@ -1,4 +1,10 @@
-import type * as Party from "partykit/server";
+import {
+  Server,
+  routePartykitRequest,
+  type Connection,
+  type ConnectionContext,
+  type WSMessage,
+} from "partyserver";
 import {
   GAME_CONSTANTS,
   type ClientMessage,
@@ -41,10 +47,18 @@ function sanitizePropId(raw: string | undefined): string {
   return cleaned || GAME_CONSTANTS.DEFAULT_PROP_ID;
 }
 
-export default class SantaSeekServer implements Party.Server {
+export interface Env {
+  SantaSeekRoom: DurableObjectNamespace<SantaSeekServer>;
+}
+
+export class SantaSeekServer extends Server<Env> {
+  static options = {
+    hibernate: false,
+  };
+
   private players = new Map<string, InternalPlayer>();
   private connToPlayer = new Map<string, string>();
-  private playerToConn = new Map<string, Party.Connection>();
+  private playerToConn = new Map<string, Connection>();
   private placements = new Map<string, PropPlacement>();
   private activeHiderIds = new Set<string>();
   private pastSeekerIds = new Set<string>();
@@ -71,25 +85,23 @@ export default class SantaSeekServer implements Party.Server {
     maxRounds: 0,
   };
 
-  constructor(readonly room: Party.Room) {}
-
-  onRequest(req: Party.Request): Response {
+  onRequest(req: Request): Response {
     if (req.method === "GET") {
       const payload: HealthResponse = {
         ok: true,
         service: "santaseek-party",
-        room: this.room.id,
+        room: this.name,
       };
       return Response.json(payload);
     }
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  onConnect(_conn: Party.Connection, _ctx: Party.ConnectionContext): void {
+  onConnect(_conn: Connection, _ctx: ConnectionContext): void {
     // Client sends JOIN immediately upon opening to bind persistent playerId.
   }
 
-  onMessage(message: string | ArrayBuffer, sender: Party.Connection): void {
+  onMessage(sender: Connection, message: WSMessage): void {
     if (typeof message !== "string") return;
 
     let parsed: ClientMessage;
@@ -155,7 +167,7 @@ export default class SantaSeekServer implements Party.Server {
     }
   }
 
-  onClose(conn: Party.Connection): void {
+  onClose(conn: Connection): void {
     const playerId = this.connToPlayer.get(conn.id);
     if (!playerId) return;
 
@@ -196,12 +208,12 @@ export default class SantaSeekServer implements Party.Server {
       this.handlePhaseTimeout(this.roundNumber, this.phase);
     } else {
       // Re-arm if alarm fired slightly early.
-      void this.room.storage.setAlarm(this.phaseEndsAt);
+      void this.ctx.storage.setAlarm(this.phaseEndsAt);
     }
   }
 
   private handleJoin(
-    conn: Party.Connection,
+    conn: Connection,
     rawPlayerId: string,
     rawName: string,
     rawPropId: string
@@ -263,7 +275,7 @@ export default class SantaSeekServer implements Party.Server {
   }
 
   private handleUpdateProfile(
-    conn: Party.Connection,
+    conn: Connection,
     name?: string,
     propId?: string
   ): void {
@@ -290,7 +302,7 @@ export default class SantaSeekServer implements Party.Server {
   }
 
   private handleUpdateSettings(
-    conn: Party.Connection,
+    conn: Connection,
     patch: Partial<RoomSettings>
   ): void {
     const player = this.getPlayerByConn(conn);
@@ -355,7 +367,7 @@ export default class SantaSeekServer implements Party.Server {
     this.broadcastState();
   }
 
-  private handleStartGame(conn: Party.Connection): void {
+  private handleStartGame(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player) return;
 
@@ -391,7 +403,7 @@ export default class SantaSeekServer implements Party.Server {
   }
 
   private handleSetPlacement(
-    conn: Party.Connection,
+    conn: Connection,
     x: number,
     y: number,
     rotation: number
@@ -434,7 +446,7 @@ export default class SantaSeekServer implements Party.Server {
     this.broadcastState();
   }
 
-  private handleConfirmPlacement(conn: Party.Connection): void {
+  private handleConfirmPlacement(conn: Connection): void {
     if (this.phase !== "HIDING") return;
 
     const player = this.getPlayerByConn(conn);
@@ -470,7 +482,7 @@ export default class SantaSeekServer implements Party.Server {
     this.broadcastState();
   }
 
-  private handleSeekClick(conn: Party.Connection, x: number, y: number): void {
+  private handleSeekClick(conn: Connection, x: number, y: number): void {
     if (this.phase !== "SEEKING") return;
 
     const player = this.getPlayerByConn(conn);
@@ -559,7 +571,7 @@ export default class SantaSeekServer implements Party.Server {
     this.broadcastState();
   }
 
-  private handleNextRound(conn: Party.Connection): void {
+  private handleNextRound(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player || player.id !== this.hostId) return;
     if (this.phase !== "ROUND_RESULTS") return;
@@ -588,7 +600,7 @@ export default class SantaSeekServer implements Party.Server {
     this.startNewRound();
   }
 
-  private handleResetMatch(conn: Party.Connection): void {
+  private handleResetMatch(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player || player.id !== this.hostId) return;
     if (this.phase !== "ROUND_RESULTS") return;
@@ -612,7 +624,7 @@ export default class SantaSeekServer implements Party.Server {
     this.startNewRound();
   }
 
-  private handleBackToLobby(conn: Party.Connection): void {
+  private handleBackToLobby(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player || player.id !== this.hostId) return;
     if (this.phase !== "ROUND_RESULTS") return;
@@ -646,7 +658,7 @@ export default class SantaSeekServer implements Party.Server {
     this.broadcastState();
   }
 
-  private handleForceEndRound(conn: Party.Connection): void {
+  private handleForceEndRound(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player || player.id !== this.hostId) return;
 
@@ -658,7 +670,7 @@ export default class SantaSeekServer implements Party.Server {
     }
   }
 
-  private handleLeave(conn: Party.Connection): void {
+  private handleLeave(conn: Connection): void {
     const playerId = this.connToPlayer.get(conn.id);
     if (!playerId) return;
 
@@ -959,7 +971,7 @@ export default class SantaSeekServer implements Party.Server {
       this.handlePhaseTimeout(expectedRound, expectedPhase);
     }, delayMs);
 
-    void this.room.storage.setAlarm(endsAt);
+    void this.ctx.storage.setAlarm(endsAt);
   }
 
   private clearPhaseTimers(): void {
@@ -967,7 +979,7 @@ export default class SantaSeekServer implements Party.Server {
       clearTimeout(this.phaseTimeout);
       this.phaseTimeout = null;
     }
-    void this.room.storage.deleteAlarm();
+    void this.ctx.storage.deleteAlarm();
   }
 
   private scheduleHostTransfer(disconnectedHostId: string): void {
@@ -1020,7 +1032,7 @@ export default class SantaSeekServer implements Party.Server {
     }
   }
 
-  private getPlayerByConn(conn: Party.Connection): InternalPlayer | null {
+  private getPlayerByConn(conn: Connection): InternalPlayer | null {
     const playerId = this.connToPlayer.get(conn.id);
     if (!playerId) return null;
     return this.players.get(playerId) ?? null;
@@ -1106,7 +1118,7 @@ export default class SantaSeekServer implements Party.Server {
       });
 
     return {
-      roomCode: this.room.id.toUpperCase(),
+      roomCode: this.name.toUpperCase(),
       phase: this.phase,
       roundNumber: this.roundNumber,
       settings: { ...this.settings },
@@ -1137,17 +1149,10 @@ export default class SantaSeekServer implements Party.Server {
   }
 
   private broadcastMessage(msg: ServerMessage): void {
-    const serialized = JSON.stringify(msg);
-    for (const conn of this.playerToConn.values()) {
-      try {
-        conn.send(serialized);
-      } catch {
-        // Ignore stale closed sockets; onClose handles cleanup.
-      }
-    }
+    this.broadcast(JSON.stringify(msg));
   }
 
-  private sendToConnection(conn: Party.Connection, msg: ServerMessage): void {
+  private sendToConnection(conn: Connection, msg: ServerMessage): void {
     try {
       conn.send(JSON.stringify(msg));
     } catch {
@@ -1156,4 +1161,11 @@ export default class SantaSeekServer implements Party.Server {
   }
 }
 
-SantaSeekServer satisfies Party.Worker;
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return (
+      (await routePartykitRequest(request, env)) ||
+      new Response("Not Found", { status: 404 })
+    );
+  },
+} satisfies ExportedHandler<Env>;

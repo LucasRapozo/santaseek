@@ -9,9 +9,8 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
 ## Principais Funcionalidades
 
 - **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`) e link de convite (`?room=NOEL42`), sem necessidade de login ou banco de dados.
-- **Servidor Autoritativo Anti-Cheat:** Durante a fase `SEEKING`, o servidor PartyKit **nunca** envia ao cliente do Caçador as coordenadas `(x, y)` dos objetos ainda escondidos.
+- **Servidor Autoritativo em Cloudflare Durable Objects (`partyserver`):** Estado da sala isolado por sala com filtragem por jogador (bloqueio total na fase `HIDING` e anonimização dos props na fase `SEEKING`), além de detecção de acerto e cooldown de `1s` validados no servidor.
 - **Coordenadas Normalizadas + Pan & Zoom Precisos:** Todo posicionamento usa o intervalo `[0, 1]` relativo à imagem, diferenciando arraste (`>= 6px`) de clique (`< 6px`) em qualquer resolução ou nível de zoom (`0.9x` a `6x`).
-- **Cooldown Anti-Spam & Detecção Justa:** Distância euclidiana ajustada pelo `aspectRatio` do mapa no servidor, com cooldown de `1s` a cada clique errado.
 - **Modo Espectador Ao Vivo:** Hiders já escondidos acompanham em tempo real todos os cliques e pings do Caçador no mapa.
 - **12 Props Vetoriais + 2 Mapas Ricos Out-of-the-Box:** *Vila Natalina Movimentada* e *Oficina do Papai Noel* em SVG vetorial denso, além de catálogo extensível para imagens próprias.
 - **Áudio Web Audio API + Neve Opcional + i18n (PT-BR / EN):** Efeitos sonoros sintetizados sem arquivos pesados, neve em `<canvas>` desativável e troca instantânea de idioma.
@@ -23,10 +22,10 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
 | Camada | Tecnologias |
 | :--- | :--- |
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, `lucide-react`, `react-zoom-pan-pinch` |
-| **Realtime Backend** | PartyKit (`partykit` + `partysocket`) em `party/server.ts` com estado em memória |
-| **Protocolo Compartilhado** | `shared/types.ts` importado pelo frontend e pelo servidor PartyKit |
+| **Realtime Backend** | Cloudflare Workers + Durable Objects (`partyserver` + `wrangler` + `partysocket`) em `party/server.ts` |
+| **Protocolo Compartilhado** | `shared/types.ts` importado pelo frontend e pelo Worker/Durable Object |
 | **Áudio** | Web Audio API nativa (`src/utils/sound.ts`) |
-| **Deploy Target** | Frontend na **Vercel** (`VITE_PARTYKIT_HOST`) + Realtime no **PartyKit Cloud** |
+| **Deploy Target** | Frontend na **Vercel** (`VITE_PARTYKIT_HOST`) + Realtime na **Cloudflare Workers (Free Plan)** |
 
 ---
 
@@ -43,27 +42,30 @@ flowchart LR
     Types["shared/types.ts"]
   end
 
-  subgraph Party["PartyKit Cloud — Sala Autoritativa (party/server.ts)"]
+  subgraph Cloudflare["Cloudflare Workers + Durable Objects (party/server.ts via partyserver)"]
+    Router["routePartykitRequest (/parties/santa-seek-room/:room)"]
     State["Máquina de Estados: LOBBY -> HIDING -> SEEKING -> ROUND_RESULTS"]
-    Filter["Filtro Anti-Cheat por Jogador"]
-    HitCheck["Validação de Clique, Cooldown 1s & Timers"]
+    Filter["Filtro por Jogador (bloqueio no HIDING, anonimizado no SEEKING)"]
+    HitCheck["Validação de Clique, Cooldown 1s & Alarms"]
   end
 
-  Seeker -- "JOIN, SEEK_CLICK (x, y)" --> HitCheck
-  Hider -- "JOIN, SET_PLACEMENT, CONFIRM_PLACEMENT" --> State
+  Seeker -- "JOIN, SEEK_CLICK (x, y)" --> Router
+  Hider -- "JOIN, SET_PLACEMENT, CONFIRM_PLACEMENT" --> Router
+  Router --> State
+  Router --> HitCheck
   State --> Filter
   HitCheck --> Filter
-  Filter -- "ROOM_STATE (apenas achados na fase SEEKING)" --> Seeker
+  Filter -- "ROOM_STATE (props anonimizados no SEEKING)" --> Seeker
   Filter -- "ROOM_STATE completo + SEEK_RESULT pings" --> Hider
   Types -. "tipagem compartilhada" .- Clients
-  Types -. "tipagem compartilhada" .- Party
+  Types -. "tipagem compartilhada" .- Cloudflare
 ```
 
 ### Máquina de Estados (`RoomPhase`)
 
 1. **`LOBBY`:** Escolha de apelido, prop natalino e configurações da partida pelo anfitrião (transferido automaticamente se desconectar).
 2. **`HIDING`:** O Caçador vê apenas uma tela temática de espera (o mapa não é montado). Hiders posicionam seu prop, ajustam a rotação (`-45°` a `+45°`) e confirmam. Se o tempo acabar, o servidor posiciona automaticamente na margem segura `[0.06, 0.94]`.
-3. **`SEEKING`:** O Caçador explora o mapa com pan/zoom e clica para encontrar os props. Acertos revelam o prop para todos com toast; erros disparam ripple vermelho e cooldown de `1s`.
+3. **`SEEKING`:** O Caçador explora o mapa com pan/zoom e clica nos props escondidos visíveis na cena. Acertos revelam o dono para todos com toast; erros disparam ripple vermelho e cooldown de `1s`.
 4. **`ROUND_RESULTS`:** Revela os sobreviventes em destaque dourado no mapa, calcula pontuação por tempo sobrevivido / velocidade de busca e exibe o placar geral.
 
 ---
@@ -87,7 +89,7 @@ npm install
 # 3. Configure as variáveis de ambiente locais
 cp .env.example .env
 
-# 4. Inicie frontend (Vite :5173) e backend realtime (PartyKit :1999) juntos
+# 4. Inicie frontend (Vite :5173) e backend realtime (Wrangler :1999) juntos
 npm run dev
 ```
 
@@ -96,10 +98,11 @@ npm run dev
 
 ### Scripts Disponíveis
 
-- `npm run dev` — inicia Vite + PartyKit simultaneamente
+- `npm run dev` — inicia Vite + Wrangler simultaneamente
 - `npm run dev:client` — inicia apenas o frontend Vite
-- `npm run dev:party` — inicia apenas o servidor PartyKit (`127.0.0.1:1999`)
-- `npm run typecheck` — executa verificação estrita de TypeScript no frontend e no servidor PartyKit
+- `npm run dev:party` — inicia apenas o servidor Cloudflare Workers local (`wrangler dev --port 1999`)
+- `npm run deploy:party` — publica o Worker e Durable Object na Cloudflare (`wrangler deploy`)
+- `npm run typecheck` — executa verificação estrita de TypeScript no frontend e no Worker
 - `npm run build` — gera o bundle de produção em `dist/`
 
 ---
@@ -130,7 +133,7 @@ Você pode adicionar qualquer ilustração (`.png`, `.webp`, `.jpg` ou `.svg` �
      author: "Seu Nome",
    }
    ```
-   > **Importante:** informe o `aspectRatio` exato (`largura / altura`) da imagem para que o cálculo de hit detection no servidor PartyKit permaneça perfeitamente circular em qualquer tela!
+   > **Importante:** informe o `aspectRatio` exato (`largura / altura`) da imagem para que o cálculo de hit detection no servidor permaneça perfeitamente circular em qualquer tela!
 
 ### Adicionando Novos Props (Opcional)
 
@@ -139,17 +142,22 @@ Você pode adicionar qualquer ilustração (`.png`, `.webp`, `.jpg` ou `.svg` �
 
 ---
 
-## Deploy Gratuito (PartyKit Cloud + Vercel)
+## Deploy Gratuito (Cloudflare Workers + Vercel)
 
-### 1. Deploy do Servidor Realtime (PartyKit Cloud)
+O [`wrangler.jsonc`](wrangler.jsonc) já está configurado com `new_sqlite_classes: ["SantaSeekServer"]` em `migrations`, requisito obrigatório para rodar Durable Objects no **plano gratuito da Cloudflare**.
+
+### 1. Deploy do Servidor Realtime (Cloudflare Workers)
 
 ```bash
-# Autentique com sua conta GitHub e publique o servidor definido em partykit.json
-npx partykit deploy
+# Autentique na sua conta Cloudflare
+npx wrangler login
+
+# Publique o Worker e o Durable Object (ou use: npm run deploy:party)
+npx wrangler deploy
 ```
 
-Ao finalizar, o CLI exibirá a URL pública do seu servidor, por exemplo:
-`santaseek.<seu-usuario>.partykit.dev`
+Ao finalizar, o Wrangler exibirá a URL pública do seu Worker, por exemplo:
+`santaseek.<seu-subdominio>.workers.dev`
 
 ### 2. Deploy do Frontend (Vercel)
 
@@ -157,7 +165,7 @@ Ao finalizar, o CLI exibirá a URL pública do seu servidor, por exemplo:
 2. Mantenha o preset **Vite** (Build Command: `npm run build`, Output Directory: `dist`).
 3. Em **Environment Variables**, adicione:
    - **Name:** `VITE_PARTYKIT_HOST`
-   - **Value:** `santaseek.<seu-usuario>.partykit.dev` *(sem `https://`)*
+   - **Value:** `santaseek.<seu-subdominio>.workers.dev` *(sem `https://` — o `PartySocket` usa `wss://` automaticamente fora de localhost)*
 4. Clique em **Deploy**. Pronto! Compartilhe o link gerado da Vercel com seus amigos.
 
 ---
@@ -167,7 +175,7 @@ Ao finalizar, o CLI exibirá a URL pública do seu servidor, por exemplo:
 ```text
 santaseek/
 ├── party/
-│   └── server.ts              # Servidor autoritativo PartyKit (estado, timers, anti-cheat)
+│   └── server.ts              # Worker + Durable Object SantaSeekServer (partyserver)
 ├── shared/
 │   └── types.ts               # Tipos, constantes e mensagens compartilhadas
 ├── public/
@@ -184,6 +192,6 @@ santaseek/
 │   ├── App.tsx
 │   └── index.css
 ├── .env.example
-├── partykit.json
+├── wrangler.jsonc
 └── package.json
 ```
