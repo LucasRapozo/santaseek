@@ -72,6 +72,25 @@ export function RoundResultsPhase({
 
   if (!results) return null;
 
+  const resultsFullscreenOverlay = (
+    <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2.5 rounded-xl border border-gold-400/30 bg-pine-950/85 px-3 py-1.5 text-xs font-semibold shadow-xl backdrop-blur-md sm:top-3 sm:left-3">
+      <span className="rounded-full border border-gold-400/40 bg-gold-400/15 px-2 py-0.5 text-[11px] font-bold text-gold-300">
+        {t("results.roundOver", { round: results.roundNumber })}
+      </span>
+      <span className="flex items-center gap-1.5 text-gold-300">
+        <span className="h-2.5 w-2.5 rounded-full bg-gold-400 shadow-[0_0_8px_rgba(232,184,91,0.9)]" />
+        {t("results.legendSurvived")}
+      </span>
+      <span className="flex items-center gap-1.5 text-emerald-300">
+        <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+        {t("results.legendFound")}
+      </span>
+      <span className="font-mono font-bold text-emerald-300">
+        {results.foundCount}/{results.totalHiders}
+      </span>
+    </div>
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:px-5">
       {/* Header Summary Banner */}
@@ -123,7 +142,12 @@ export function RoundResultsPhase({
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Full Reveal Map */}
         <section className="relative h-[44dvh] min-h-[260px] min-w-0 sm:h-[480px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
-          <InteractiveMap map={map} placements={renderPlacements} />
+          <InteractiveMap
+            map={map}
+            placements={renderPlacements}
+            enableFullscreen
+            fullscreenOverlay={resultsFullscreenOverlay}
+          />
 
           {/* Map Legend */}
           <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-3 rounded-xl border border-snow-50/15 bg-pine-950/85 px-3 py-1.5 text-[11px] font-semibold backdrop-blur-md">

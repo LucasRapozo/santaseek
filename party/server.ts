@@ -530,6 +530,7 @@ export class SantaSeekServer extends Server<Env> {
       found: false,
       foundAt: null,
       foundBy: null,
+      hasTaunted: existing?.hasTaunted ?? false,
     });
 
     this.broadcastState();
@@ -790,7 +791,7 @@ export class SantaSeekServer extends Server<Env> {
     const cooldownUntil = this.tauntCooldowns.get(player.id) ?? 0;
     if (now < cooldownUntil) return;
 
-    // Sample a random point on the server inside a 10% map radius disk around the prop.
+    // Sample a random point on the server inside an 8% map radius disk around the prop.
     const angle = Math.random() * Math.PI * 2;
     const dist = Math.sqrt(Math.random()) * GAME_CONSTANTS.TAUNT_RADIUS_X;
     const margin = GAME_CONSTANTS.SAFE_MARGIN;
@@ -805,6 +806,7 @@ export class SantaSeekServer extends Server<Env> {
       1 - margin
     );
 
+    placement.hasTaunted = true;
     this.tauntedIds.add(player.id);
     this.tauntCooldowns.set(
       player.id,
@@ -1061,7 +1063,8 @@ export class SantaSeekServer extends Server<Env> {
         ? 0
         : GAME_CONSTANTS.SCORING.HIDER_SURVIVAL_BONUS;
       const tauntBonus =
-        !placement.found && this.tauntedIds.has(hiderId)
+        !placement.found &&
+        (placement.hasTaunted === true || this.tauntedIds.has(hiderId))
           ? GAME_CONSTANTS.SCORING.HIDER_TAUNT_SURVIVAL_BONUS
           : 0;
       const pointsEarned = timePoints + survivalBonus + tauntBonus;
@@ -1180,6 +1183,7 @@ export class SantaSeekServer extends Server<Env> {
         found: false,
         foundAt: null,
         foundBy: null,
+        hasTaunted: false,
       });
       anyAutoPlaced = true;
     }
@@ -1475,7 +1479,7 @@ export class SantaSeekServer extends Server<Env> {
           found: placement?.found ?? false,
           blizzardUsed: this.blizzardUsedIds.has(p.id),
           tauntCooldownUntil: this.tauntCooldowns.get(p.id) ?? 0,
-          hasTaunted: this.tauntedIds.has(p.id),
+          hasTaunted: Boolean(placement?.hasTaunted || this.tauntedIds.has(p.id)),
           joinedAt: p.joinedAt,
         };
       });

@@ -23,7 +23,7 @@ export const GAME_CONSTANTS = {
   BLIZZARD_AREA_FRACTION: 0.08,
   MAX_ACTIVE_BLIZZARDS: 2,
   TAUNT_RADIUS_X: 0.08,
-  TAUNT_COOLDOWN_MS: 20000,
+  TAUNT_COOLDOWN_MS: 5000,
   REACTION_COOLDOWN_MS: 1500,
   SCORING: {
     HIDER_MAX_TIME_POINTS: 100,
@@ -82,6 +82,7 @@ export interface PropPlacement {
   found: boolean;
   foundAt: number | null;
   foundBy: string | null;
+  hasTaunted?: boolean;
 }
 
 export interface ActiveBlizzard {

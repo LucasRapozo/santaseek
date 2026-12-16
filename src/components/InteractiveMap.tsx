@@ -4,9 +4,20 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import { Check, Crown, Minus, Plus, RotateCcw, Snowflake, X } from "lucide-react";
+import {
+  Check,
+  Crown,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Snowflake,
+  X,
+} from "lucide-react";
 import { GAME_CONSTANTS, type ActiveBlizzard } from "../../shared/types";
 import { FALLBACK_LIGHT_POINTS, type MapDefinition } from "../data/maps";
 import { getPropById } from "../data/props";
@@ -44,6 +55,8 @@ interface InteractiveMapProps {
   blackoutActive?: boolean;
   interactive?: boolean;
   disabledCursor?: boolean;
+  enableFullscreen?: boolean;
+  fullscreenOverlay?: ReactNode;
   onMapClick?: (x: number, y: number) => void;
 }
 
@@ -100,6 +113,8 @@ export function InteractiveMap({
   blackoutActive = false,
   interactive = false,
   disabledCursor = false,
+  enableFullscreen = false,
+  fullscreenOverlay,
   onMapClick,
 }: InteractiveMapProps) {
   const { locale, t } = useI18n();
@@ -124,6 +139,9 @@ export function InteractiveMap({
     x: 0.5,
     y: 0.5,
   });
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const didRequestNativeFsRef = useRef(false);
+  const hasMountedFsRef = useRef(false);
   const [blizzardTextureStatus, setBlizzardTextureStatus] =
     useState<BlizzardTextureStatus>(() => blizzardTextureCache);
 
@@ -161,11 +179,87 @@ export function InteractiveMap({
     );
   }, [updateFlashlightFromClientPoint]);
 
+  const enterFullscreen = useCallback(() => {
+    setIsFullscreen(true);
+    if (
+      typeof document !== "undefined" &&
+      !document.fullscreenElement &&
+      typeof document.documentElement?.requestFullscreen === "function"
+    ) {
+      didRequestNativeFsRef.current = true;
+      document.documentElement.requestFullscreen().catch(() => {
+        didRequestNativeFsRef.current = false;
+      });
+    }
+  }, []);
+
+  const exitFullscreen = useCallback(() => {
+    setIsFullscreen(false);
+    if (
+      typeof document !== "undefined" &&
+      didRequestNativeFsRef.current &&
+      document.fullscreenElement &&
+      typeof document.exitFullscreen === "function"
+    ) {
+      didRequestNativeFsRef.current = false;
+      document.exitFullscreen().catch(() => {});
+    } else {
+      didRequestNativeFsRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && didRequestNativeFsRef.current) {
+        didRequestNativeFsRef.current = false;
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        exitFullscreen();
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [isFullscreen, exitFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    return () => {
+      if (
+        didRequestNativeFsRef.current &&
+        typeof document !== "undefined" &&
+        document.fullscreenElement &&
+        typeof document.exitFullscreen === "function"
+      ) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
   const updateStageSize = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
-    const availW = Math.max(240, el.clientWidth - 16);
-    const availH = Math.max(180, el.clientHeight - 16);
+    const pad = isFullscreen ? 4 : 16;
+    const availW = Math.max(240, el.clientWidth - pad);
+    const availH = Math.max(180, el.clientHeight - pad);
     let width = availW;
     let height = width / map.aspectRatio;
     if (height > availH) {
@@ -176,18 +270,41 @@ export function InteractiveMap({
       width: Math.floor(width),
       height: Math.floor(height),
     });
-  }, [map.aspectRatio]);
+  }, [map.aspectRatio, isFullscreen]);
 
   useEffect(() => {
     updateStageSize();
     const el = containerRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      updateStageSize();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener("resize", updateStageSize);
+    const observer =
+      el && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            updateStageSize();
+          })
+        : null;
+    if (el && observer) {
+      observer.observe(el);
+    }
+    return () => {
+      window.removeEventListener("resize", updateStageSize);
+      observer?.disconnect();
+    };
   }, [updateStageSize]);
+
+  useEffect(() => {
+    if (!hasMountedFsRef.current) {
+      hasMountedFsRef.current = true;
+      return;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      updateStageSize();
+      transformRef.current?.resetTransform(0);
+      if (blackoutActive) {
+        recenterFlashlight();
+      }
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [isFullscreen, updateStageSize, blackoutActive, recenterFlashlight]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -300,7 +417,11 @@ export function InteractiveMap({
   return (
     <div
       ref={containerRef}
-      className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-gold-400/20 bg-pine-950/90 shadow-inner"
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-[60] flex h-dvh w-screen items-center justify-center overflow-hidden rounded-none border-0 bg-pine-950"
+          : "relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border border-gold-400/20 bg-pine-950/90 shadow-inner"
+      }
     >
       <TransformWrapper
         ref={transformRef}
@@ -599,25 +720,23 @@ export function InteractiveMap({
                     </div>
                   ))}
 
-                  {/* HO! HO! HO! Cone Taunts */}
+                  {/* HO! HO! HO! Staggered Stacked Taunts */}
                   {taunts.map((taunt) => (
                     <div
                       key={taunt.id}
                       style={{
                         left: `${taunt.x * 100}%`,
                         top: `${taunt.y * 100}%`,
-                        transform: "translate(-50%, -50%)",
                       }}
-                      className="pointer-events-none absolute z-[45]"
+                      className="taunt-stack-wrapper pointer-events-none select-none absolute z-[45] flex flex-col-reverse items-center"
                     >
-                      <span className="absolute top-0 left-0 h-4 w-4 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-gold-400/60" />
-                      <span className="taunt-cone-left absolute bottom-0 left-0 whitespace-nowrap font-display text-[11px] font-black tracking-wide text-crimson-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-xs">
+                      <span className="taunt-ho-text taunt-ho-1 whitespace-nowrap font-display text-[11px] leading-none font-black tracking-wide text-crimson-400 sm:text-xs">
                         HO!
                       </span>
-                      <span className="taunt-cone-center absolute bottom-0 left-0 whitespace-nowrap font-display text-xs font-black tracking-wide text-gold-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-sm">
-                        HO! HO!
+                      <span className="taunt-ho-text taunt-ho-2 -mb-0.5 whitespace-nowrap font-display text-sm leading-none font-black tracking-wide text-gold-300 sm:text-base">
+                        HO!
                       </span>
-                      <span className="taunt-cone-right absolute bottom-0 left-0 whitespace-nowrap font-display text-[11px] font-black tracking-wide text-snow-50 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-xs">
+                      <span className="taunt-ho-text taunt-ho-3 -mb-0.5 whitespace-nowrap font-display text-base leading-none font-black tracking-wide text-crimson-400 sm:text-xl">
                         HO!
                       </span>
                     </div>
@@ -626,8 +745,27 @@ export function InteractiveMap({
               </div>
             </TransformComponent>
 
+            {isFullscreen && (
+              <button
+                type="button"
+                onClick={exitFullscreen}
+                title={t("map.exitFullscreen")}
+                aria-label={t("map.exitFullscreen")}
+                className="pointer-events-auto absolute top-2.5 right-2.5 z-50 flex min-h-9 items-center gap-1.5 rounded-xl border border-gold-400/40 bg-pine-950/85 px-3 py-1.5 text-xs font-bold text-gold-300 shadow-xl backdrop-blur-md transition hover:bg-pine-800 sm:top-3 sm:right-3"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>{t("map.exitFullscreenShort")}</span>
+              </button>
+            )}
+
+            {isFullscreen && fullscreenOverlay && (
+              <div className="pointer-events-none absolute inset-0 z-40">
+                {fullscreenOverlay}
+              </div>
+            )}
+
             {/* Floating Map Zoom Controls */}
-            <div className="absolute right-2.5 bottom-2.5 z-30 flex items-center gap-0.5 rounded-xl border border-snow-50/15 bg-pine-950/85 p-1 shadow-xl backdrop-blur-md sm:right-3 sm:bottom-3 sm:gap-1">
+            <div className="absolute right-2.5 bottom-2.5 z-50 flex items-center gap-0.5 rounded-xl border border-snow-50/15 bg-pine-950/85 p-1 shadow-xl backdrop-blur-md sm:right-3 sm:bottom-3 sm:gap-1">
               <button
                 type="button"
                 onClick={() => zoomOut(0.4)}
@@ -656,6 +794,32 @@ export function InteractiveMap({
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
+              {enableFullscreen && (
+                <>
+                  <div className="mx-0.5 h-4 w-px bg-snow-50/15" />
+                  <button
+                    type="button"
+                    onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+                    title={
+                      isFullscreen
+                        ? t("map.exitFullscreen")
+                        : t("map.enterFullscreen")
+                    }
+                    aria-label={
+                      isFullscreen
+                        ? t("map.exitFullscreen")
+                        : t("map.enterFullscreen")
+                    }
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-gold-300 transition hover:bg-pine-800 hover:text-gold-300 sm:min-h-8 sm:min-w-8"
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

@@ -207,6 +207,88 @@ export function HidingPhase({
     onConfirmPlacement();
   };
 
+  const hidingFullscreenOverlay = (
+    <>
+      <div className="pointer-events-none absolute top-2.5 left-2.5 flex max-w-[calc(100%-8.5rem)] flex-wrap items-center gap-2 rounded-xl border border-gold-400/25 bg-pine-950/80 px-3 py-1.5 text-xs font-semibold shadow-xl backdrop-blur-md sm:top-3 sm:left-3">
+        <span className="flex items-center gap-1 text-snow-50/85">
+          <Users className="h-3.5 w-3.5 text-gold-300" />
+          {t("hiding.readyCount", {
+            ready: roomState.hiderReadyCount,
+            total: roomState.hiderTotalCount,
+          })}
+        </span>
+        <span
+          className={`flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-xs font-bold ${
+            secondsLeft <= 10
+              ? "animate-pulse border-crimson-400/60 bg-crimson-500/25 text-crimson-200"
+              : "border-gold-400/35 bg-pine-900/90 text-gold-300"
+          }`}
+        >
+          <Clock className="h-3 w-3" />
+          <span>{secondsLeft}s</span>
+        </span>
+      </div>
+
+      {!myServerPlacement && (
+        <div className="pointer-events-none absolute top-14 left-1/2 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/90 px-3.5 py-1 text-center text-xs font-semibold text-gold-300 shadow-lg backdrop-blur-md">
+          {t("hiding.clickToPlace")}
+        </div>
+      )}
+
+      <div className="pointer-events-auto absolute right-2.5 bottom-16 left-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/15 bg-pine-950/85 px-3 py-2 shadow-xl backdrop-blur-md sm:right-auto sm:bottom-3 sm:left-3 sm:max-w-[calc(100%-16.5rem)]">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-400/35 bg-pine-900 p-1">
+            <img
+              src={myProp.imageUrl}
+              alt={myProp.name[locale]}
+              className="h-full w-full object-contain"
+              style={{ transform: `rotate(${draftRotation}deg)` }}
+            />
+          </div>
+          <RotateCw className="h-3.5 w-3.5 shrink-0 text-gold-300" />
+          <input
+            type="range"
+            min={GAME_CONSTANTS.MIN_ROTATION}
+            max={GAME_CONSTANTS.MAX_ROTATION}
+            step={1}
+            disabled={!myServerPlacement || isConfirmed}
+            value={draftRotation}
+            onChange={(e) => handleRotationChange(Number(e.target.value))}
+            className="h-5 w-24 accent-gold-400 disabled:opacity-40 sm:w-28"
+          />
+          <span className="w-9 text-right font-mono text-[11px] font-bold text-gold-300">
+            {draftRotation > 0 ? `+${draftRotation}°` : `${draftRotation}°`}
+          </span>
+          <button
+            type="button"
+            disabled={!myServerPlacement || isConfirmed || draftRotation === 0}
+            onClick={() => handleRotationChange(0)}
+            className="min-h-8 rounded-lg border border-snow-50/15 bg-pine-900/80 px-2 py-1 text-[11px] font-semibold text-snow-50/80 transition hover:border-snow-50/35 disabled:opacity-40"
+          >
+            {t("hiding.resetRotation")}
+          </button>
+        </div>
+
+        {isConfirmed ? (
+          <div className="flex min-h-8 items-center gap-1.5 rounded-xl border border-emerald-400/45 bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
+            <Lock className="h-3.5 w-3.5" />
+            <span>{t("hiding.confirmedLabel")}</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={!myServerPlacement}
+            onClick={handleConfirm}
+            className="flex min-h-8 items-center gap-1.5 rounded-xl bg-crimson-500 px-3.5 py-1.5 text-xs font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+          >
+            <Check className="h-3.5 w-3.5" />
+            <span>{t("hiding.confirmBtn")}</span>
+          </button>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2 px-2.5 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
       {/* Top HUD */}
@@ -261,6 +343,8 @@ export function HidingPhase({
           map={map}
           placements={renderPlacements}
           interactive={!isConfirmed}
+          enableFullscreen
+          fullscreenOverlay={hidingFullscreenOverlay}
           onMapClick={handleMapClick}
         />
 

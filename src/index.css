@@ -104,45 +104,63 @@
   }
 }
 
-@keyframes taunt-rise-left {
+@keyframes taunt-stack-drift {
   0% {
-    transform: translate(-50%, 0) scale(0.42) rotate(-12deg);
-    opacity: 0;
+    transform: translate(-50%, -85%) translateY(4px);
+    opacity: 1;
   }
-  20% {
+  76% {
+    transform: translate(-50%, -85%) translateY(-16px);
     opacity: 1;
   }
   100% {
-    transform: translate(-115%, -64px) scale(1.03) rotate(-16deg);
+    transform: translate(-50%, -85%) translateY(-26px);
     opacity: 0;
   }
 }
 
-@keyframes taunt-rise-center {
+@keyframes taunt-ho-pop-1 {
   0% {
-    transform: translate(-50%, 0) scale(0.45);
+    transform: scale(0.45) translateY(6px) rotate(-5deg);
     opacity: 0;
   }
-  20% {
+  65% {
+    transform: scale(1.08) translateY(-1px) rotate(-5deg);
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, -84px) scale(1.18);
-    opacity: 0;
+    transform: scale(1) translateY(0) rotate(-5deg);
+    opacity: 1;
   }
 }
 
-@keyframes taunt-rise-right {
+@keyframes taunt-ho-pop-2 {
   0% {
-    transform: translate(-50%, 0) scale(0.42) rotate(12deg);
+    transform: scale(0.45) translateY(8px) rotate(5deg);
     opacity: 0;
   }
-  20% {
+  65% {
+    transform: scale(1.08) translateY(-1px) rotate(5deg);
     opacity: 1;
   }
   100% {
-    transform: translate(15%, -64px) scale(1.03) rotate(16deg);
+    transform: scale(1) translateY(0) rotate(5deg);
+    opacity: 1;
+  }
+}
+
+@keyframes taunt-ho-pop-3 {
+  0% {
+    transform: scale(0.45) translateY(8px) rotate(-3deg);
     opacity: 0;
+  }
+  65% {
+    transform: scale(1.08) translateY(-1px) rotate(-3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0) rotate(-3deg);
+    opacity: 1;
   }
 }
 
@@ -196,16 +214,29 @@
   animation: blizzard-gust-sweep 1.25s linear infinite;
 }
 
-.taunt-cone-left {
-  animation: taunt-rise-left 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.taunt-stack-wrapper {
+  animation: taunt-stack-drift 2.75s ease-out forwards;
 }
 
-.taunt-cone-center {
-  animation: taunt-rise-center 2.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.taunt-ho-text {
+  text-shadow:
+    -1.5px -1.5px 0 rgba(8, 22, 17, 0.96),
+    1.5px -1.5px 0 rgba(8, 22, 17, 0.96),
+    -1.5px 1.5px 0 rgba(8, 22, 17, 0.96),
+    1.5px 1.5px 0 rgba(8, 22, 17, 0.96),
+    0 3px 8px rgba(0, 0, 0, 0.85);
 }
 
-.taunt-cone-right {
-  animation: taunt-rise-right 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.taunt-ho-1 {
+  animation: taunt-ho-pop-1 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0s both;
+}
+
+.taunt-ho-2 {
+  animation: taunt-ho-pop-2 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+.taunt-ho-3 {
+  animation: taunt-ho-pop-3 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
 }
 
 .reaction-float {

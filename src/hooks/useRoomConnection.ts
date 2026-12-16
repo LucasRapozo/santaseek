@@ -60,7 +60,7 @@ const PLAYER_ID_KEY = "santaseek_player_id";
 const PARTY_NAME = "santa-seek-room";
 const PING_TTL_MS = 2600;
 const REACTION_TTL_MS = 3200;
-const TAUNT_TTL_MS = 2800;
+const TAUNT_TTL_MS = 3000;
 
 function getOrCreatePlayerId(): string {
   try {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Snowflake, WifiOff } from "lucide-react";
 import {
   GAME_CONSTANTS,
   type JoinIntent,
@@ -263,7 +264,7 @@ function SantaSeekApp() {
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <FloatingReactions reactions={recentReactions} />
 
-      <div className="relative z-10 flex w-full min-w-0 flex-1 flex-col">
+      <div className="relative flex w-full min-w-0 flex-1 flex-col">
         {!roomCode ? (
           <HomeScreen
             initialInviteCode={initialInviteCode}
@@ -276,21 +277,52 @@ function SantaSeekApp() {
           />
         ) : !roomState ? (
           <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-            <div className="max-w-md rounded-2xl border border-gold-400/25 bg-pine-900/85 p-6 shadow-xl">
-              <p className="text-base font-semibold text-snow-50">
-                {connectionStatus === "disconnected"
-                  ? t("conn.disconnected")
-                  : t("conn.connecting")}
-              </p>
-              <p className="mt-2 text-xs text-snow-50/60">{t("conn.localHint")}</p>
-              {connectionStatus === "disconnected" && (
-                <button
-                  type="button"
-                  onClick={reconnect}
-                  className="mt-4 rounded-xl bg-crimson-500 px-4 py-2 text-xs font-bold text-snow-50 transition hover:bg-crimson-400"
-                >
-                  {t("conn.retry")}
-                </button>
+            <div className="w-full max-w-md rounded-3xl border border-gold-400/25 bg-pine-900/85 p-7 shadow-2xl backdrop-blur-md">
+              {connectionStatus === "disconnected" ? (
+                <>
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-crimson-400/40 bg-crimson-500/15 text-crimson-300 shadow-inner">
+                    <WifiOff className="h-7 w-7" />
+                  </div>
+                  <p className="mt-4 font-display text-lg font-bold text-snow-50">
+                    {t("conn.disconnected")}
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={reconnect}
+                      className="min-h-10 rounded-xl bg-crimson-500 px-4 py-2 text-xs font-bold text-snow-50 shadow transition hover:bg-crimson-400"
+                    >
+                      {t("conn.retry")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLeaveRoom}
+                      className="min-h-10 rounded-xl border border-snow-50/20 bg-pine-950/70 px-4 py-2 text-xs font-semibold text-snow-50/85 transition hover:border-gold-400/40 hover:text-snow-50"
+                    >
+                      {t("conn.backHome")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+                    <span className="absolute inset-0 animate-spin rounded-full border-2 border-gold-400/20 border-t-gold-400" />
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-400/15 text-gold-300">
+                      <Snowflake className="h-6 w-6 animate-pulse" />
+                    </div>
+                  </div>
+                  <p className="mt-4 font-display text-lg font-bold text-snow-50">
+                    {roomIntent === "create"
+                      ? t("conn.connecting")
+                      : t("conn.enteringMatch")}
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-snow-50/70">
+                    {t("conn.connectingSub")}
+                  </p>
+                  <span className="mt-4 inline-block rounded-full border border-gold-400/30 bg-pine-950/70 px-3 py-1 font-mono text-xs font-bold tracking-widest text-gold-300">
+                    {roomCode}
+                  </span>
+                </>
               )}
             </div>
           </main>

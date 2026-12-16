@@ -10,7 +10,7 @@ export function FloatingReactions({ reactions }: FloatingReactionsProps) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed right-4 bottom-20 z-50 flex flex-col items-end gap-2 sm:right-6 sm:bottom-24"
+      className="pointer-events-none fixed right-4 bottom-20 z-[70] flex flex-col items-end gap-2 sm:right-6 sm:bottom-24"
     >
       {reactions.map((item) => (
         <div

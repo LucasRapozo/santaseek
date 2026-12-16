@@ -24,10 +24,12 @@ export const TRANSLATIONS = {
     "music.autoHint": "Alterna no menu e anima na rodada",
 
     "conn.connecting": "Conectando à sala...",
-    "conn.reconnecting": "Reconectando ao servidor...",
-    "conn.disconnected": "Desconectado da sala.",
-    "conn.retry": "Reconectar",
-    "conn.localHint": "Em dev local, verifique se `npm run dev:party` está rodando na porta 1999.",
+    "conn.connectingSub": "Preparando os enfeites e sincronizando os jogadores...",
+    "conn.enteringMatch": "Entrando na partida...",
+    "conn.reconnecting": "Reconectando à sala...",
+    "conn.disconnected": "Não foi possível conectar ao servidor. Tente novamente.",
+    "conn.retry": "Tentar novamente",
+    "conn.backHome": "Voltar ao início",
 
     "home.badge": "Edição Natalina • 2 a 20+ Jogadores",
     "home.headline": "Esconda seu enfeite. Engane o caçador.",
@@ -134,6 +136,9 @@ export const TRANSLATIONS = {
     "map.zoomIn": "Aumentar zoom",
     "map.zoomOut": "Diminuir zoom",
     "map.resetView": "Resetar visualização",
+    "map.enterFullscreen": "Tela cheia",
+    "map.exitFullscreen": "Sair da tela cheia (Esc)",
+    "map.exitFullscreenShort": "Sair",
 
     "results.roundOver": "Fim da Rodada {round}",
     "results.allFoundTitle": "Caçador implacável! Todos foram encontrados!",
@@ -190,10 +195,12 @@ export const TRANSLATIONS = {
     "music.autoHint": "Cozy in menu, upbeat in rounds",
 
     "conn.connecting": "Connecting to room...",
-    "conn.reconnecting": "Reconnecting to server...",
-    "conn.disconnected": "Disconnected from room.",
-    "conn.retry": "Reconnect",
-    "conn.localHint": "In local dev, ensure `npm run dev:party` is running on port 1999.",
+    "conn.connectingSub": "Preparing the ornaments and syncing players...",
+    "conn.enteringMatch": "Entering the match...",
+    "conn.reconnecting": "Reconnecting to room...",
+    "conn.disconnected": "Could not connect to the server. Please try again.",
+    "conn.retry": "Try again",
+    "conn.backHome": "Back to home",
 
     "home.badge": "Holiday Edition • 2 to 20+ Players",
     "home.headline": "Hide your ornament. Outsmart the seeker.",
@@ -300,6 +307,9 @@ export const TRANSLATIONS = {
     "map.zoomIn": "Zoom in",
     "map.zoomOut": "Zoom out",
     "map.resetView": "Reset view",
+    "map.enterFullscreen": "Fullscreen",
+    "map.exitFullscreen": "Exit fullscreen (Esc)",
+    "map.exitFullscreenShort": "Exit",
 
     "results.roundOver": "Round {round} Complete",
     "results.allFoundTitle": "Relentless seeker! Everyone was found!",
