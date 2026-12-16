@@ -208,7 +208,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={handleCreateRoom}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-crimson-500 px-5 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400"
+              className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-crimson-500 px-5 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400"
             >
               <PlusCircle className="h-4.5 w-4.5" />
               <span>{t("home.createBtn")}</span>
@@ -236,7 +236,7 @@ export function HomeScreen({
               />
               <button
                 type="submit"
-                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-gold-400/50 bg-gold-400/15 px-5 py-2.5 text-sm font-bold text-gold-300 transition hover:bg-gold-400/25"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-gold-400/50 bg-gold-400/15 px-5 py-2.5 text-sm font-bold text-gold-300 transition hover:bg-gold-400/25"
               >
                 <span>{t("home.joinBtn")}</span>
                 <ArrowRight className="h-4 w-4" />

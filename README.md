@@ -1,19 +1,23 @@
 # SantaSeek 🎄🔍
 
-**SantaSeek** é um jogo multiplayer de esconde-esconde natalino no navegador (estilo *"Onde Está Wally / Ache os Gatos"*), projetado para grupos grandes de **2 a 20+ jogadores** em tempo real.
+**SantaSeek** é um jogo multiplayer de esconde-esconde natalino no navegador (estilo *"Onde Está Wally / Ache os Gatos"*), projetado para grupos grandes de **2 a 20+ jogadores** em tempo real no desktop e no celular.
 
-A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os demais **Escondidos (Hiders)** camuflam seu objeto natalino em ilustrações densas com suporte a pan & zoom precisos.
+A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os demais **Escondidos (Hiders)** camuflam seu objeto natalino em ilustrações densas com suporte a pan & zoom precisos, habilidades de sabotagem e evento climático de Natal.
 
 ---
 
 ## Principais Funcionalidades
 
-- **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`) e link de convite (`?room=NOEL42`), sem necessidade de login ou banco de dados.
-- **Servidor Autoritativo em Cloudflare Durable Objects (`partyserver`):** Estado da sala isolado por sala com filtragem por jogador (bloqueio total na fase `HIDING` e anonimização dos props na fase `SEEKING`), além de detecção de acerto e cooldown de `1s` validados no servidor.
-- **Coordenadas Normalizadas + Pan & Zoom Precisos:** Todo posicionamento usa o intervalo `[0, 1]` relativo à imagem, diferenciando arraste (`>= 6px`) de clique (`< 6px`) em qualquer resolução ou nível de zoom (`0.9x` a `6x`).
-- **Modo Espectador Ao Vivo:** Hiders já escondidos acompanham em tempo real todos os cliques e pings do Caçador no mapa.
-- **12 Props Vetoriais + 2 Mapas Ricos Out-of-the-Box:** *Vila Natalina Movimentada* e *Oficina do Papai Noel* em SVG vetorial denso, além de catálogo extensível para imagens próprias.
-- **Áudio Web Audio API + Neve Opcional + i18n (PT-BR / EN):** Efeitos sonoros sintetizados sem arquivos pesados, neve em `<canvas>` desativável e troca instantânea de idioma.
+- **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`), botão para copiar o código ou link de convite (`?room=NOEL42`), sem necessidade de login ou banco de dados.
+- **Servidor Autoritativo em Cloudflare Durable Objects (`partyserver`):** Estado isolado por sala com filtragem por jogador (bloqueio total na fase `HIDING` e anonimização dos props na fase `SEEKING`), detecção de acerto e cooldown de `1s` validados no servidor.
+- **Vidas do Caçador & Recuperação (`seekerLives`):** Configurável no Lobby (`1` a `5`, padrão `3`, ou `∞`). Cliques errados consomem `1` vida (encerrando a rodada ao chegar a `0`), enquanto cada **5 acertos** na rodada recuperam `+1` vida até o máximo configurado.
+- **Habilidades dos Escondidos & Reações Ao Vivo:**
+  - **Nevasca (`CAST_BLIZZARD`):** `1` uso por Hider por rodada (máximo `2` simultâneas na sala, `5s` de duração cobrindo `~10%` do mapa), obstruindo a visão do Caçador.
+  - **Provocação `"HO! HO! HO!"` (`TRIGGER_TAUNT`):** Exclusiva para escondidos ainda não achados (cooldown `20s`), dispara uma risada do Papai Noel e textos em cone saindo de um ponto sorteado no servidor dentro de `10%` de raio (sem vazar a posição exata), rendendo `+25 pts` de bônus se sobreviver.
+  - **Reações Ao Vivo:** Barra rápida de emojis (`😂`, `😱`, `🥶`, `👀`, `🎄`, `🔥`) com rate-limit de `1.5s` flutuando na tela para todos.
+- **Apagão de Natal (`blackoutSeconds`):** Nos últimos `N` segundos da fase `SEEKING` (padrão `15s`, customizável até `60s` ou `0` para desativar), o mapa escurece com uma lanterna suave no cursor/toque e luzes natalinas cintilantes sutis nos `lightPoints` do mapa.
+- **Música de Natal Independente & SFX Web Audio:** Player discreto no Header com `3` faixas natalinas (`preload="none"` para não baixar áudio antes do play + fallback automático em Web Audio API) separado dos efeitos sonoros.
+- **Responsivo para Desktop & Mobile (`360px`+):** Suporte a gestos touch (pinça, arraste e tap sem falsos cliques), gaveta retrátil de alvos no mobile e botões com área mínima de toque de `44x44px`.
 
 ---
 
@@ -24,7 +28,7 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, `lucide-react`, `react-zoom-pan-pinch` |
 | **Realtime Backend** | Cloudflare Workers + Durable Objects (`partyserver` + `wrangler` + `partysocket`) em `party/server.ts` |
 | **Protocolo Compartilhado** | `shared/types.ts` importado pelo frontend e pelo Worker/Durable Object |
-| **Áudio** | Web Audio API nativa (`src/utils/sound.ts`) |
+| **Áudio & Música** | Web Audio API nativa (`src/utils/sound.ts`) + `<audio preload="none">` (`src/utils/music.ts`) |
 | **Deploy Target** | Frontend na **Vercel** (`VITE_PARTYKIT_HOST`) + Realtime na **Cloudflare Workers (Free Plan)** |
 
 ---
@@ -46,27 +50,27 @@ flowchart LR
     Router["routePartykitRequest (/parties/santa-seek-room/:room)"]
     State["Máquina de Estados: LOBBY -> HIDING -> SEEKING -> ROUND_RESULTS"]
     Filter["Filtro por Jogador (bloqueio no HIDING, anonimizado no SEEKING)"]
-    HitCheck["Validação de Clique, Cooldown 1s & Alarms"]
+    HitCheck["Hitbox, Vidas, Cooldown 1s, Nevasca, Taunt Aleatório & Alarms"]
   end
 
   Seeker -- "JOIN, SEEK_CLICK (x, y)" --> Router
-  Hider -- "JOIN, SET_PLACEMENT, CONFIRM_PLACEMENT" --> Router
+  Hider -- "SET_PLACEMENT, CAST_BLIZZARD, TRIGGER_TAUNT, SEND_REACTION" --> Router
   Router --> State
   Router --> HitCheck
   State --> Filter
   HitCheck --> Filter
-  Filter -- "ROOM_STATE (props anonimizados no SEEKING)" --> Seeker
-  Filter -- "ROOM_STATE completo + SEEK_RESULT pings" --> Hider
+  Filter -- "ROOM_STATE (props anonimizados) + TAUNT_TRIGGERED" --> Seeker
+  Filter -- "ROOM_STATE completo + SEEK_RESULT + REACTION_BROADCAST" --> Hider
   Types -. "tipagem compartilhada" .- Clients
   Types -. "tipagem compartilhada" .- Cloudflare
 ```
 
 ### Máquina de Estados (`RoomPhase`)
 
-1. **`LOBBY`:** Escolha de apelido, prop natalino e configurações da partida pelo anfitrião (transferido automaticamente se desconectar).
+1. **`LOBBY`:** Escolha de apelido, prop natalino e configurações da partida pelo anfitrião (mapa, tempos, modo do caçador, rodadas, vidas do caçador e duração do apagão).
 2. **`HIDING`:** O Caçador vê apenas uma tela temática de espera (o mapa não é montado). Hiders posicionam seu prop, ajustam a rotação (`-45°` a `+45°`) e confirmam. Se o tempo acabar, o servidor posiciona automaticamente na margem segura `[0.06, 0.94]`.
-3. **`SEEKING`:** O Caçador explora o mapa com pan/zoom e clica nos props escondidos visíveis na cena. Acertos revelam o dono para todos com toast; erros disparam ripple vermelho e cooldown de `1s`.
-4. **`ROUND_RESULTS`:** Revela os sobreviventes em destaque dourado no mapa, calcula pontuação por tempo sobrevivido / velocidade de busca e exibe o placar geral.
+3. **`SEEKING`:** O Caçador explora o mapa com pan/zoom e clica nos props escondidos visíveis na cena. Acertos revelam o dono; erros disparam cooldown de `1s` e consomem `1` vida. Hiders usam Nevasca, Provocação `"HO! HO! HO!"` e Reações enquanto o evento de Apagão entra nos segundos finais.
+4. **`ROUND_RESULTS`:** Revela os sobreviventes em destaque dourado no mapa, calcula pontuação (incluindo bônus de sobrevivência e provocação) e exibe o placar geral.
 
 ---
 
@@ -94,7 +98,7 @@ npm run dev
 ```
 
 - Acesse `http://localhost:5173` no navegador.
-- **Dica para testar multiplayer localmente:** abra **duas ou mais abas** no navegador apontando para `http://localhost:5173`. Cada aba gera seu próprio `playerId` isolado em `sessionStorage`, permitindo simular uma partida completa na sua máquina.
+- **Dica para testar multiplayer localmente:** abra **duas ou mais abas** no navegador apontando para `http://localhost:5173`. Cada aba gera seu próprio `playerId` isolado em `sessionStorage`.
 
 ### Scripts Disponíveis
 
@@ -107,9 +111,11 @@ npm run dev
 
 ---
 
-## Como Adicionar Seus Próprios Mapas Ilustrados
+## Personalizando Mapas, Props e Músicas
 
-Você pode adicionar qualquer ilustração (`.png`, `.webp`, `.jpg` ou `.svg` — como cenas densas estilo *"Where's Waldo"*) em apenas **2 passos**:
+### 1. Como Adicionar Seus Próprios Mapas Ilustrados
+
+Você pode adicionar qualquer ilustração (`.png`, `.webp`, `.jpg` ou `.svg`) em apenas **2 passos**:
 
 1. **Adicione a imagem** na pasta `public/maps/`:
    ```text
@@ -119,23 +125,35 @@ Você pode adicionar qualquer ilustração (`.png`, `.webp`, `.jpg` ou `.svg` �
    ```ts
    {
      id: "minha-cena-natalina",
-     name: {
-       pt: "Praça Central de Natal",
-       en: "Central Christmas Square",
-     },
+     name: { pt: "Praça Central de Natal", en: "Central Christmas Square" },
      description: {
        pt: "Ilustração detalhada com dezenas de personagens e barracas.",
        en: "Detailed holiday crowd scene with market stalls.",
      },
      imageUrl: "/maps/minha-cena-natalina.webp",
-     aspectRatio: 1.7778, // largura / altura exata da sua imagem (ex: 1920 / 1080)
+     aspectRatio: 1.7778, // largura / altura exata da imagem (ex: 1920 / 1080)
      difficulty: "hard",
      author: "Seu Nome",
+     // Opcional: pontos de luz normalizados [0..1] para cintilar no modo Apagão
+     lightPoints: [
+       { x: 0.25, y: 0.32, color: "#fef08a", radius: 1.3 },
+       { x: 0.72, y: 0.45, color: "#fbbf24", radius: 1.2 },
+     ],
    }
    ```
-   > **Importante:** informe o `aspectRatio` exato (`largura / altura`) da imagem para que o cálculo de hit detection no servidor permaneça perfeitamente circular em qualquer tela!
+   > **Importante:** informe o `aspectRatio` exato (`largura / altura`) da imagem para que a detecção de acerto e o raio das nevascas permaneçam proporcionais. Caso não informe `lightPoints`, o jogo aplica um conjunto de luzes sutis padrão automaticamente.
 
-### Adicionando Novos Props (Opcional)
+### 2. Como Substituir as Músicas de Fundo (`public/audio/`)
+
+O player de música em [`src/utils/music.ts`](src/utils/music.ts) carrega as faixas sob demanda (`preload="none"`) a partir de `public/audio/`:
+
+- `public/audio/jingle-bells-cozy.mp3`
+- `public/audio/deck-the-halls-upbeat.mp3`
+- `public/audio/wish-background-musicbox.mp3`
+
+Para usar outras faixas natalinas, basta substituir os arquivos `.mp3` mantendo os mesmos nomes (ou ajustar os caminhos e títulos em `MUSIC_TRACKS` dentro de [`src/utils/music.ts`](src/utils/music.ts)). Caso um `.mp3` falhe ao carregar, o sintetizador Web Audio API entra automaticamente como fallback.
+
+### 3. Adicionando Novos Props (Opcional)
 
 1. Salve o arquivo `.svg` (idealmente `64x64`) em `public/props/`.
 2. Adicione a entrada correspondente em [`src/data/props.ts`](src/data/props.ts).
@@ -179,16 +197,17 @@ santaseek/
 ├── shared/
 │   └── types.ts               # Tipos, constantes e mensagens compartilhadas
 ├── public/
+│   ├── audio/                 # 3 faixas natalinas .mp3 (carregadas sob demanda)
 │   ├── maps/                  # Mapas ilustrados (.svg / .png / .webp)
 │   └── props/                 # 12 props natalinos em SVG vetorial
 ├── scripts/
 │   └── generate-maps.mjs      # Gerador determinístico dos mapas SVG iniciais
 ├── src/
-│   ├── components/            # Telas e componentes (Home, Lobby, InteractiveMap, Hiding, Seeking, Results)
+│   ├── components/            # Telas e overlays (Home, Lobby, InteractiveMap, Hiding, Seeking, Results, MusicPopover, FloatingReactions)
 │   ├── data/                  # Catálogo extensível de mapas (maps.ts) e props (props.ts)
 │   ├── hooks/                 # useRoomConnection.ts e useCountdown.ts
 │   ├── i18n/                  # Dicionário PT-BR / EN e contexto React
-│   ├── utils/                 # Gerador de código de sala e sintetizador Web Audio (sound.ts)
+│   ├── utils/                 # Código de sala, SFX (sound.ts) e player musical (music.ts)
 │   ├── App.tsx
 │   └── index.css
 ├── .env.example

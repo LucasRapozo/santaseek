@@ -32,6 +32,7 @@ export function RoundResultsPhase({
 }: RoundResultsPhaseProps) {
   const { locale, t } = useI18n();
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [mobileTab, setMobileTab] = useState<"round" | "standings">("round");
 
   const map = useMemo(
     () => getMapById(roomState.settings.mapId),
@@ -121,7 +122,7 @@ export function RoundResultsPhase({
       {/* Split Layout: Reveal Map + Scoreboards */}
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-12">
         {/* Left: Full Reveal Map */}
-        <section className="relative h-[420px] sm:h-[520px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
+        <section className="relative h-[44dvh] min-h-[260px] sm:h-[480px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
           <InteractiveMap map={map} placements={renderPlacements} />
 
           {/* Map Legend */}
@@ -138,9 +139,39 @@ export function RoundResultsPhase({
         </section>
 
         {/* Right: Round Breakdown + Leaderboard + Host Controls */}
-        <aside className="flex flex-col gap-4 lg:col-span-5">
+        <aside className="flex flex-col gap-3.5 lg:col-span-5 lg:gap-4">
+          {/* Mobile Tab Switcher */}
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/85 p-1.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileTab("round")}
+              className={`min-h-11 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                mobileTab === "round"
+                  ? "bg-crimson-500 text-snow-50 shadow"
+                  : "text-snow-50/70 hover:text-snow-50"
+              }`}
+            >
+              {t("results.roundScores")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab("standings")}
+              className={`min-h-11 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                mobileTab === "standings"
+                  ? "bg-crimson-500 text-snow-50 shadow"
+                  : "text-snow-50/70 hover:text-snow-50"
+              }`}
+            >
+              {t("results.leaderboard")}
+            </button>
+          </div>
+
           {/* Round Scores */}
-          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md">
+          <section
+            className={`rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md ${
+              mobileTab === "round" ? "block" : "hidden lg:block"
+            }`}
+          >
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-snow-50">
               <Sparkles className="h-4 w-4 text-gold-300" />
               <span>{t("results.roundScores")}</span>
@@ -236,7 +267,11 @@ export function RoundResultsPhase({
           </section>
 
           {/* Overall Leaderboard */}
-          <section className="flex-1 rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md">
+          <section
+            className={`flex-1 rounded-2xl border border-snow-50/12 bg-pine-900/85 p-4 shadow-xl backdrop-blur-md ${
+              mobileTab === "standings" ? "block" : "hidden lg:block"
+            }`}
+          >
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-snow-50">
               <Trophy className="h-4 w-4 text-gold-300" />
               <span>{t("results.leaderboard")}</span>

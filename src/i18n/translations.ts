@@ -122,6 +122,9 @@ export const TRANSLATIONS = {
     "seeking.tauntCooldown": "{sec}s",
     "seeking.reactionsLabel": "Reações:",
     "seeking.blackoutActive": "Apagão!",
+    "seeking.targetsBtn": "Alvos ({found}/{total})",
+    "seeking.targetsTitle": "Alvos da Rodada",
+    "common.close": "Fechar",
 
     "map.zoomIn": "Aumentar zoom",
     "map.zoomOut": "Diminuir zoom",
@@ -280,6 +283,9 @@ export const TRANSLATIONS = {
     "seeking.tauntCooldown": "{sec}s",
     "seeking.reactionsLabel": "React:",
     "seeking.blackoutActive": "Blackout!",
+    "seeking.targetsBtn": "Targets ({found}/{total})",
+    "seeking.targetsTitle": "Round Targets",
+    "common.close": "Close",
 
     "map.zoomIn": "Zoom in",
     "map.zoomOut": "Zoom out",

@@ -47,7 +47,8 @@ interface InteractiveMapProps {
   onMapClick?: (x: number, y: number) => void;
 }
 
-const DRAG_THRESHOLD_PX = 6;
+const DRAG_THRESHOLD_MOUSE_PX = 6;
+const DRAG_THRESHOLD_TOUCH_PX = 8;
 
 export function InteractiveMap({
   map,
@@ -67,6 +68,7 @@ export function InteractiveMap({
   const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
 
   const activePointersRef = useRef<Set<number>>(new Set());
+  const hadMultiTouchRef = useRef(false);
   const pointerDownRef = useRef<{
     pointerId: number;
     clientX: number;
@@ -159,7 +161,12 @@ export function InteractiveMap({
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     activePointersRef.current.add(e.pointerId);
-    if (activePointersRef.current.size > 1 || e.button !== 0) {
+    if (activePointersRef.current.size > 1) {
+      hadMultiTouchRef.current = true;
+      pointerDownRef.current = null;
+      return;
+    }
+    if (e.button !== 0 && e.pointerType === "mouse") {
       pointerDownRef.current = null;
       return;
     }
@@ -175,15 +182,26 @@ export function InteractiveMap({
     const start = pointerDownRef.current;
     pointerDownRef.current = null;
 
+    if (hadMultiTouchRef.current) {
+      if (activePointersRef.current.size === 0) {
+        hadMultiTouchRef.current = false;
+      }
+      return;
+    }
+
     if (!interactive || !onMapClick || !start) return;
     if (start.pointerId !== e.pointerId) return;
     if (activePointersRef.current.size > 0) return;
 
+    const threshold =
+      e.pointerType === "touch"
+        ? DRAG_THRESHOLD_TOUCH_PX
+        : DRAG_THRESHOLD_MOUSE_PX;
     const dist = Math.hypot(
       e.clientX - start.clientX,
       e.clientY - start.clientY
     );
-    if (dist >= DRAG_THRESHOLD_PX) return;
+    if (dist >= threshold) return;
 
     const wrapper = imageWrapperRef.current;
     if (!wrapper) return;
@@ -199,6 +217,9 @@ export function InteractiveMap({
 
   const handlePointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
     activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size === 0) {
+      hadMultiTouchRef.current = false;
+    }
     pointerDownRef.current = null;
   };
 
@@ -490,23 +511,23 @@ export function InteractiveMap({
             </TransformComponent>
 
             {/* Floating Map Zoom Controls */}
-            <div className="absolute right-3 bottom-3 z-30 flex items-center gap-1 rounded-xl border border-snow-50/15 bg-pine-950/85 p-1 shadow-xl backdrop-blur-md">
+            <div className="absolute right-2.5 bottom-2.5 z-30 flex items-center gap-0.5 rounded-xl border border-snow-50/15 bg-pine-950/85 p-1 shadow-xl backdrop-blur-md sm:right-3 sm:bottom-3 sm:gap-1">
               <button
                 type="button"
                 onClick={() => zoomOut(0.4)}
                 title={t("map.zoomOut")}
-                className="rounded-lg p-1.5 text-snow-50/80 transition hover:bg-pine-800 hover:text-snow-50"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-snow-50/80 transition hover:bg-pine-800 hover:text-snow-50 sm:min-h-8 sm:min-w-8"
               >
                 <Minus className="h-4 w-4" />
               </button>
-              <span className="min-w-11 text-center font-mono text-xs font-semibold text-gold-300">
+              <span className="min-w-10 text-center font-mono text-xs font-semibold text-gold-300">
                 {scale.toFixed(1)}x
               </span>
               <button
                 type="button"
                 onClick={() => zoomIn(0.4)}
                 title={t("map.zoomIn")}
-                className="rounded-lg p-1.5 text-snow-50/80 transition hover:bg-pine-800 hover:text-snow-50"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-snow-50/80 transition hover:bg-pine-800 hover:text-snow-50 sm:min-h-8 sm:min-w-8"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -515,7 +536,7 @@ export function InteractiveMap({
                 type="button"
                 onClick={() => resetTransform()}
                 title={t("map.resetView")}
-                className="rounded-lg p-1.5 text-snow-50/80 transition hover:bg-pine-800 hover:text-snow-50"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-snow-50/80 transition hover:bg-pine-800 hover:text-snow-50 sm:min-h-8 sm:min-w-8"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>

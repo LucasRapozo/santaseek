@@ -208,10 +208,10 @@ export function HidingPhase({
   };
 
   return (
-    <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2.5 px-3 py-3 sm:px-5">
+    <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2 px-2.5 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
       {/* Top HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/85 px-4 py-2.5 shadow-lg backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/85 px-3 py-2 shadow-lg backdrop-blur-md sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
             {t("hiding.phaseTitle")}
           </span>
@@ -225,8 +225,8 @@ export function HidingPhase({
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-snow-50/80">
+        <div className="flex items-center gap-2.5">
+          <span className="flex items-center gap-1 text-xs font-semibold text-snow-50/80">
             <Users className="h-3.5 w-3.5 text-gold-300" />
             {t("hiding.readyCount", {
               ready: roomState.hiderReadyCount,
@@ -235,7 +235,7 @@ export function HidingPhase({
           </span>
 
           <div
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1 font-mono text-sm font-bold ${
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-sm font-bold ${
               secondsLeft <= 10
                 ? "animate-pulse border-crimson-400/60 bg-crimson-500/25 text-crimson-200"
                 : "border-gold-400/35 bg-pine-950/70 text-gold-300"
@@ -265,37 +265,39 @@ export function HidingPhase({
         />
 
         {!myServerPlacement && (
-          <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/90 px-4 py-1.5 text-xs font-semibold text-gold-300 shadow-lg backdrop-blur-md">
+          <div className="pointer-events-none absolute top-3 left-1/2 z-20 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full border border-gold-400/45 bg-pine-950/90 px-3.5 py-1.5 text-center text-xs font-semibold text-gold-300 shadow-lg backdrop-blur-md">
             {t("hiding.clickToPlace")}
           </div>
         )}
       </div>
 
       {/* Bottom Floating Control Dock */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-snow-50/15 bg-pine-900/90 px-4 py-2.5 shadow-xl backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold-400/35 bg-pine-950/75 p-1.5">
-            <img
-              src={myProp.imageUrl}
-              alt={myProp.name[locale]}
-              className="h-full w-full object-contain"
-              style={{ transform: `rotate(${draftRotation}deg)` }}
-            />
-          </div>
-          <div>
-            <p className="text-xs font-bold text-snow-50">
-              {myProp.name[locale]}
-            </p>
-            <p className="text-[11px] text-snow-50/60">
-              {t("hiding.otherHidersHint")}
-            </p>
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-snow-50/15 bg-pine-900/90 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-400/35 bg-pine-950/75 p-1.5">
+              <img
+                src={myProp.imageUrl}
+                alt={myProp.name[locale]}
+                className="h-full w-full object-contain"
+                style={{ transform: `rotate(${draftRotation}deg)` }}
+              />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-snow-50">
+                {myProp.name[locale]}
+              </p>
+              <p className="text-[11px] text-snow-50/60">
+                {t("hiding.otherHidersHint")}
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Rotation Controls */}
-        <div className="flex items-center gap-2.5">
-          <RotateCw className="h-4 w-4 text-gold-300" />
-          <span className="text-xs font-semibold text-snow-50/75">
+        <div className="flex items-center gap-2">
+          <RotateCw className="h-4 w-4 shrink-0 text-gold-300" />
+          <span className="hidden text-xs font-semibold text-snow-50/75 sm:inline">
             {t("hiding.rotation")}
           </span>
           <input
@@ -306,7 +308,7 @@ export function HidingPhase({
             disabled={!myServerPlacement || isConfirmed}
             value={draftRotation}
             onChange={(e) => handleRotationChange(Number(e.target.value))}
-            className="w-28 accent-gold-400 disabled:opacity-40 sm:w-36"
+            className="h-6 flex-1 accent-gold-400 disabled:opacity-40 sm:w-36 sm:flex-none"
           />
           <span className="w-10 text-right font-mono text-xs font-bold text-gold-300">
             {draftRotation > 0 ? `+${draftRotation}°` : `${draftRotation}°`}
@@ -315,7 +317,7 @@ export function HidingPhase({
             type="button"
             disabled={!myServerPlacement || isConfirmed || draftRotation === 0}
             onClick={() => handleRotationChange(0)}
-            className="rounded-lg border border-snow-50/15 bg-pine-950/60 px-2 py-1 text-[11px] font-semibold text-snow-50/75 transition hover:border-snow-50/35 disabled:opacity-40"
+            className="min-h-11 rounded-lg border border-snow-50/15 bg-pine-950/60 px-3 py-1 text-xs font-semibold text-snow-50/75 transition hover:border-snow-50/35 disabled:opacity-40 sm:min-h-8 sm:px-2 sm:text-[11px]"
           >
             {t("hiding.resetRotation")}
           </button>
@@ -323,7 +325,7 @@ export function HidingPhase({
 
         {/* Confirm CTA */}
         {isConfirmed ? (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-200">
+          <div className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-200">
             <Lock className="h-4 w-4" />
             <span>{t("hiding.confirmedLabel")}</span>
           </div>
@@ -332,7 +334,7 @@ export function HidingPhase({
             type="button"
             disabled={!myServerPlacement}
             onClick={handleConfirm}
-            className="flex items-center gap-2 rounded-xl bg-crimson-500 px-5 py-2.5 text-xs font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40 sm:text-sm"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-crimson-500 px-5 py-2.5 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40 sm:w-auto"
           >
             <Check className="h-4 w-4" />
             <span>{t("hiding.confirmBtn")}</span>

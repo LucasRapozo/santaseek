@@ -12,6 +12,7 @@ import {
   Search,
   Snowflake,
   Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -69,6 +70,7 @@ export function SeekingPhase({
   const [reactionCooldownUntil, setReactionCooldownUntil] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [blackoutPlayed, setBlackoutPlayed] = useState(false);
+  const [mobileTargetsOpen, setMobileTargetsOpen] = useState(false);
 
   const { secondsLeft, progress } = useCountdown(
     roomState.phaseEndsAt,
@@ -227,18 +229,18 @@ export function SeekingPhase({
   const reactionOnCooldown = nowMs < reactionCooldownUntil;
 
   return (
-    <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2.5 px-3 py-3 sm:px-5">
+    <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2 px-2.5 py-2 sm:gap-2.5 sm:px-5 sm:py-3">
       {/* Top HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/85 px-4 py-2.5 shadow-lg backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold-400/20 bg-pine-900/85 px-3 py-2 shadow-lg backdrop-blur-md sm:px-4 sm:py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
           {isSeeker ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-crimson-400/50 bg-crimson-500/20 px-3 py-0.5 text-xs font-bold text-crimson-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-crimson-400/50 bg-crimson-500/20 px-2.5 py-0.5 text-xs font-bold text-crimson-200">
               <Search className="h-3.5 w-3.5" />
               <span>{t("seeking.roleSeeker")}</span>
             </span>
           ) : isActiveHider ? (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                 me?.found
                   ? "border-amber-400/45 bg-amber-500/15 text-amber-200"
                   : "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
@@ -250,22 +252,37 @@ export function SeekingPhase({
               </span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-gold-400/15 px-3 py-0.5 text-xs font-bold text-gold-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/40 bg-gold-400/15 px-2.5 py-0.5 text-xs font-bold text-gold-300">
               <Eye className="h-3.5 w-3.5" />
               <span>{t("seeking.roleSpectator")}</span>
             </span>
           )}
 
-          <span className="text-xs font-semibold text-snow-50/75">
+          <span className="hidden text-xs font-semibold text-snow-50/75 sm:inline">
             {t("hiding.round", { round: roomState.roundNumber })}
           </span>
 
-          <span className="rounded-lg border border-snow-50/10 bg-pine-950/60 px-2.5 py-0.5 text-xs font-bold text-gold-300">
+          <span className="hidden rounded-lg border border-snow-50/10 bg-pine-950/60 px-2.5 py-0.5 text-xs font-bold text-gold-300 md:inline">
             {t("seeking.foundProgress", {
               found: foundCount,
               total: roomState.hiderTotalCount,
             })}
           </span>
+
+          {/* Mobile Targets Drawer Trigger */}
+          <button
+            type="button"
+            onClick={() => setMobileTargetsOpen(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gold-400/30 bg-pine-950/70 px-2.5 py-1 text-xs font-bold text-gold-300 transition hover:bg-pine-800 md:hidden"
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>
+              {t("seeking.targetsBtn", {
+                found: foundCount,
+                total: roomState.hiderTotalCount,
+              })}
+            </span>
+          </button>
 
           {/* Seeker Lives HUD */}
           <div
@@ -346,8 +363,8 @@ export function SeekingPhase({
         </div>
       </div>
 
-      {/* Target Checklist Strip */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+      {/* Desktop Target Checklist Strip */}
+      <div className="hidden items-center gap-2 overflow-x-auto pb-0.5 md:flex">
         {hiders.map((hider) => {
           const prop = getPropById(hider.propId);
           return (
@@ -370,6 +387,58 @@ export function SeekingPhase({
           );
         })}
       </div>
+
+      {/* Mobile Bottom Sheet Targets Drawer */}
+      {mobileTargetsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileTargetsOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-3xl border-t border-gold-400/30 bg-pine-950 p-4 pb-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-display text-base font-bold text-snow-50">
+                {t("seeking.targetsTitle")} ({foundCount}/{roomState.hiderTotalCount})
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileTargetsOpen(false)}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-snow-50/15 bg-pine-900 text-snow-50/80"
+                aria-label={t("common.close")}
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+            <div className="grid max-h-[50dvh] grid-cols-2 gap-2 overflow-y-auto">
+              {hiders.map((hider) => {
+                const prop = getPropById(hider.propId);
+                return (
+                  <div
+                    key={hider.id}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold ${
+                      hider.found
+                        ? "border-emerald-400/40 bg-emerald-950/60 text-emerald-200/75 line-through"
+                        : "border-snow-50/15 bg-pine-900/80 text-snow-50"
+                    }`}
+                  >
+                    <img
+                      src={prop.imageUrl}
+                      alt={prop.name[locale]}
+                      className="h-6 w-6 shrink-0 object-contain"
+                    />
+                    <span className="truncate">{hider.name}</span>
+                    {hider.found && (
+                      <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Map Viewport */}
       <div className="relative min-h-0 flex-1">
@@ -423,7 +492,7 @@ export function SeekingPhase({
 
       {/* Hider / Spectator Abilities & Reactions Bar */}
       {!isSeeker && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-snow-50/12 bg-pine-900/90 px-3.5 py-2 shadow-xl backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/90 px-3 py-2 shadow-xl backdrop-blur-md sm:px-3.5">
           <div className="flex flex-wrap items-center gap-2">
             {isActiveHider && (
               <>
@@ -431,7 +500,7 @@ export function SeekingPhase({
                   type="button"
                   disabled={!canUseBlizzard && !isTargetingBlizzard}
                   onClick={() => setIsTargetingBlizzard((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:min-h-9 sm:px-3 ${
                     isTargetingBlizzard
                       ? "border-sky-300 bg-sky-500/30 text-sky-100"
                       : me?.blizzardUsed
@@ -459,7 +528,7 @@ export function SeekingPhase({
                     disabled={!canTaunt}
                     onClick={onTriggerTaunt}
                     title={t("seeking.tauntBonusHint")}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:min-h-9 sm:px-3 ${
                       canTaunt
                         ? "border-gold-400/50 bg-gold-400/20 text-gold-300 hover:bg-gold-400/30"
                         : "border-snow-50/10 bg-pine-950/40 text-snow-50/45"
@@ -489,7 +558,7 @@ export function SeekingPhase({
           </div>
 
           {/* Live Emoji Reaction Strip */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto">
             <span className="mr-1 hidden text-[11px] font-semibold text-snow-50/60 sm:inline">
               {t("seeking.reactionsLabel")}
             </span>
@@ -499,7 +568,7 @@ export function SeekingPhase({
                 type="button"
                 disabled={reactionOnCooldown}
                 onClick={() => handleReactionClick(emoji)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-snow-50/10 bg-pine-950/60 text-base transition hover:scale-110 hover:border-gold-400/40 hover:bg-pine-800 disabled:opacity-45 disabled:hover:scale-100"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-snow-50/10 bg-pine-950/60 text-base transition hover:scale-110 hover:border-gold-400/40 hover:bg-pine-800 disabled:opacity-45 disabled:hover:scale-100 sm:min-h-9 sm:min-w-9"
               >
                 {emoji}
               </button>

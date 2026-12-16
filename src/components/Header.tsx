@@ -59,28 +59,28 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-gold-400/15 bg-pine-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3 sm:px-5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-gold-400/40 bg-crimson-500/20 text-gold-300 shadow-inner">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-2.5 sm:gap-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-400/40 bg-crimson-500/20 text-gold-300 shadow-inner">
             <TreePine className="h-4.5 w-4.5" />
           </div>
-          <div className="leading-tight">
-            <span className="font-display text-lg font-bold tracking-tight text-snow-50">
+          <div className="min-w-0 leading-tight">
+            <span className="hidden font-display text-lg font-bold tracking-tight text-snow-50 min-[400px]:inline">
               {t("app.title")}
             </span>
-            <span className="hidden text-xs text-snow-50/55 md:ml-2.5 md:inline">
+            <span className="hidden text-xs text-snow-50/55 lg:ml-2.5 lg:inline">
               {t("app.subtitle")}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {roomCode && (
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="flex items-center gap-1.5 rounded-lg border border-gold-400/35 bg-pine-900/90 px-2.5 py-1.5 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800"
+                className="flex min-h-9 items-center gap-1 rounded-lg border border-gold-400/35 bg-pine-900/90 px-2 py-1 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800 sm:gap-1.5 sm:px-2.5 sm:py-1.5"
                 title={copiedCode ? t("header.codeCopied") : t("header.copyCode")}
               >
                 <span className="hidden text-snow-50/60 sm:inline">
@@ -99,7 +99,7 @@ export function Header({
               <button
                 type="button"
                 onClick={handleCopyInvite}
-                className="flex items-center gap-1 rounded-lg border border-gold-400/30 bg-pine-900/90 p-1.5 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800 sm:px-2"
+                className="flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg border border-gold-400/30 bg-pine-900/90 p-1.5 text-xs font-semibold text-gold-300 transition hover:border-gold-400/60 hover:bg-pine-800 sm:px-2"
                 title={copiedInvite ? t("header.copied") : t("header.copyInvite")}
                 aria-label={t("header.copyInvite")}
               >

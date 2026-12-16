@@ -80,7 +80,7 @@ export function LobbyScreen({
         <button
           type="button"
           onClick={handleCopyInvite}
-          className="flex items-center gap-2 rounded-xl border border-gold-400/45 bg-gold-400/15 px-4 py-2.5 text-sm font-bold text-gold-300 transition hover:bg-gold-400/25"
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-gold-400/45 bg-gold-400/15 px-4 py-2.5 text-sm font-bold text-gold-300 transition hover:bg-gold-400/25"
         >
           {copied ? (
             <>
@@ -474,7 +474,7 @@ export function LobbyScreen({
                     type="button"
                     disabled={!canStart}
                     onClick={onStartGame}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-crimson-500 px-5 py-3.5 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-crimson-500 px-5 py-3.5 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
                   >
                     <Play className="h-4.5 w-4.5 fill-current" />
                     <span>{t("lobby.startGame")}</span>
