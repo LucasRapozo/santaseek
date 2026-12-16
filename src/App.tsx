@@ -1,17 +1,215 @@
+import { useCallback, useEffect, useState } from "react";
+import { GAME_CONSTANTS, type SystemEventCode } from "../shared/types";
+import { Header } from "./components/Header";
+import { HomeScreen } from "./components/HomeScreen";
+import { LobbyScreen } from "./components/LobbyScreen";
+import { ToastContainer, type ToastItem, type ToastVariant } from "./components/ToastContainer";
+import { getPropById } from "./data/props";
+import { I18nProvider, useI18n } from "./i18n/I18nContext";
+import { useRoomConnection, type SeekResultPayload } from "./hooks/useRoomConnection";
+import { getRoomCodeFromUrl, setRoomCodeInUrl } from "./utils/roomCode";
+
+const NAME_STORAGE_KEY = "santaseek_player_name";
+const PROP_STORAGE_KEY = "santaseek_prop_id";
+
+function loadStoredName(): string {
+  try {
+    return localStorage.getItem(NAME_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function loadStoredPropId(): string {
+  try {
+    return localStorage.getItem(PROP_STORAGE_KEY) || GAME_CONSTANTS.DEFAULT_PROP_ID;
+  } catch {
+    return GAME_CONSTANTS.DEFAULT_PROP_ID;
+  }
+}
+
+function SantaSeekApp() {
+  const { locale, t } = useI18n();
+  const [initialInviteCode] = useState<string | null>(() => getRoomCodeFromUrl());
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [playerName, setPlayerName] = useState<string>(loadStoredName);
+  const [propId, setPropId] = useState<string>(loadStoredPropId);
+  const [isMuted, setIsMuted] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(true);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const pushToast = useCallback((message: string, variant: ToastVariant = "info") => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-4), { id, message, variant }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 3800);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleSeekResult = useCallback(
+    (msg: SeekResultPayload) => {
+      if (msg.hit && msg.hiderName && msg.propId) {
+        const prop = getPropById(msg.propId);
+        pushToast(
+          t("toast.found", {
+            seeker: msg.seekerName,
+            prop: prop.name[locale],
+            hider: msg.hiderName,
+          }),
+          "hit"
+        );
+      }
+    },
+    [locale, pushToast, t]
+  );
+
+  const handleSystemEvent = useCallback(
+    (code: SystemEventCode, actorName?: string) => {
+      switch (code) {
+        case "HOST_CHANGED":
+          if (actorName) pushToast(t("toast.hostChanged", { name: actorName }), "info");
+          break;
+        case "PLAYER_JOINED":
+          if (actorName) pushToast(t("toast.playerJoined", { name: actorName }), "info");
+          break;
+        case "PLAYER_LEFT":
+          if (actorName) pushToast(t("toast.playerLeft", { name: actorName }), "info");
+          break;
+        case "ALL_READY":
+          pushToast(t("toast.allReady"), "success");
+          break;
+        case "AUTO_PLACED":
+          pushToast(t("toast.autoPlaced"), "warning");
+          break;
+        case "SEEKER_DISCONNECTED":
+          if (actorName) pushToast(t("toast.seekerDisconnected", { name: actorName }), "warning");
+          break;
+        default:
+          break;
+      }
+    },
+    [pushToast, t]
+  );
+
+  const handleErrorMessage = useCallback(
+    (message: string) => {
+      pushToast(message, "warning");
+    },
+    [pushToast]
+  );
+
+  const { roomState, connectionStatus, playerId, actions, reconnect } =
+    useRoomConnection({
+      roomCode,
+      playerName: playerName.trim() || "Noel",
+      propId,
+      onSeekResult: handleSeekResult,
+      onSystemEvent: handleSystemEvent,
+      onErrorMessage: handleErrorMessage,
+    });
+
+  useEffect(() => {
+    setRoomCodeInUrl(roomCode);
+  }, [roomCode]);
+
+  const handleChangeProfile = (nextName: string, nextPropId: string) => {
+    setPlayerName(nextName);
+    setPropId(nextPropId);
+    try {
+      localStorage.setItem(NAME_STORAGE_KEY, nextName);
+      localStorage.setItem(PROP_STORAGE_KEY, nextPropId);
+    } catch {
+      // Ignore storage failures.
+    }
+  };
+
+  const handleEnterRoom = (code: string) => {
+    setRoomCode(code);
+  };
+
+  const handleLeaveRoom = () => {
+    actions.leaveRoom();
+    setRoomCode(null);
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-pine-950 text-snow-50">
+      <Header
+        roomCode={roomCode}
+        isMuted={isMuted}
+        onToggleMute={() => setIsMuted((m) => !m)}
+        snowEnabled={snowEnabled}
+        onToggleSnow={() => setSnowEnabled((s) => !s)}
+        onLeaveRoom={handleLeaveRoom}
+      />
+
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {!roomCode ? (
+        <HomeScreen
+          initialInviteCode={initialInviteCode}
+          playerName={playerName}
+          propId={propId}
+          onChangeProfile={handleChangeProfile}
+          onEnterRoom={handleEnterRoom}
+        />
+      ) : !roomState ? (
+        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+          <div className="max-w-md rounded-2xl border border-gold-400/25 bg-pine-900/85 p-6 shadow-xl">
+            <p className="text-base font-semibold text-snow-50">
+              {connectionStatus === "disconnected"
+                ? t("conn.disconnected")
+                : t("conn.connecting")}
+            </p>
+            <p className="mt-2 text-xs text-snow-50/60">{t("conn.localHint")}</p>
+            {connectionStatus === "disconnected" && (
+              <button
+                type="button"
+                onClick={reconnect}
+                className="mt-4 rounded-xl bg-crimson-500 px-4 py-2 text-xs font-bold text-snow-50 transition hover:bg-crimson-400"
+              >
+                {t("conn.retry")}
+              </button>
+            )}
+          </div>
+        </main>
+      ) : roomState.phase === "LOBBY" ? (
+        <LobbyScreen
+          roomState={roomState}
+          playerId={playerId}
+          onUpdateProfile={(patch) => {
+            if (patch.name !== undefined || patch.propId !== undefined) {
+              handleChangeProfile(
+                patch.name ?? playerName,
+                patch.propId ?? propId
+              );
+            }
+            actions.updateProfile(patch);
+          }}
+          onUpdateSettings={actions.updateSettings}
+          onStartGame={actions.startGame}
+        />
+      ) : (
+        <main className="flex flex-1 items-center justify-center px-4 text-center">
+          <div className="rounded-2xl border border-gold-400/25 bg-pine-900/80 p-6">
+            <p className="font-display text-xl font-bold">
+              Phase: {roomState.phase}
+            </p>
+          </div>
+        </main>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-pine-950 px-6 text-center text-snow-50">
-      <div className="max-w-lg rounded-2xl border border-gold-400/25 bg-pine-900/80 p-8 shadow-2xl backdrop-blur-md">
-        <span className="inline-block rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-1 text-xs font-semibold tracking-wider text-gold-300 uppercase">
-          Stage 0 Bootstrap
-        </span>
-        <h1 className="mt-4 font-display text-4xl font-bold text-snow-50">
-          SantaSeek
-        </h1>
-        <p className="mt-3 text-sm text-snow-50/75">
-          Multiplayer Christmas Hide &amp; Seek — infrastructure ready.
-        </p>
-      </div>
-    </main>
+    <I18nProvider>
+      <SantaSeekApp />
+    </I18nProvider>
   );
 }

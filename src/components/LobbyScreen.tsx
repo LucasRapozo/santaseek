@@ -1,0 +1,435 @@
+import { useState } from "react";
+import {
+  Check,
+  Clock,
+  Copy,
+  Crown,
+  Map as MapIcon,
+  Play,
+  Shuffle,
+  Users,
+  WifiOff,
+} from "lucide-react";
+import {
+  GAME_CONSTANTS,
+  type RoomSettings,
+  type RoomStateSnapshot,
+  type SeekerMode,
+} from "../../shared/types";
+import { MAPS } from "../data/maps";
+import { PROPS, getPropById } from "../data/props";
+import { useI18n } from "../i18n/I18nContext";
+import { buildInviteUrl } from "../utils/roomCode";
+
+interface LobbyScreenProps {
+  roomState: RoomStateSnapshot;
+  playerId: string;
+  onUpdateProfile: (patch: { name?: string; propId?: string }) => void;
+  onUpdateSettings: (settings: Partial<RoomSettings>) => void;
+  onStartGame: () => void;
+}
+
+const HIDING_DURATIONS = [20, 35, 50, 60];
+const SEEKING_DURATIONS = [60, 90, 120, 180];
+const ROUND_COUNTS = [0, 3, 5, 8, 10];
+
+export function LobbyScreen({
+  roomState,
+  playerId,
+  onUpdateProfile,
+  onUpdateSettings,
+  onStartGame,
+}: LobbyScreenProps) {
+  const { locale, t } = useI18n();
+  const [copied, setCopied] = useState(false);
+
+  const me = roomState.players.find((p) => p.id === playerId);
+  const isHost = me?.isHost ?? false;
+  const connectedCount = roomState.players.filter((p) => p.connected).length;
+  const canStart = isHost && connectedCount >= GAME_CONSTANTS.MIN_PLAYERS_TO_START;
+
+  const handleCopyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(buildInviteUrl(roomState.roomCode));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures.
+    }
+  };
+
+  return (
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-3 py-5 sm:px-5 sm:py-6">
+      {/* Top Invite Banner */}
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold-400/25 bg-pine-900/85 px-5 py-4 shadow-xl backdrop-blur-md">
+        <div>
+          <span className="text-xs font-semibold tracking-wider text-gold-300/85 uppercase">
+            {t("lobby.roomCode")}
+          </span>
+          <div className="mt-0.5 flex items-center gap-3">
+            <span className="font-mono text-2xl font-bold tracking-[0.2em] text-snow-50 sm:text-3xl">
+              {roomState.roomCode}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopyInvite}
+          className="flex items-center gap-2 rounded-xl border border-gold-400/45 bg-gold-400/15 px-4 py-2.5 text-sm font-bold text-gold-300 transition hover:bg-gold-400/25"
+        >
+          {copied ? (
+            <>
+              <Check className="h-4 w-4 text-emerald-400" />
+              <span>{t("lobby.copied")}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-4 w-4" />
+              <span>{t("lobby.copyLink")}</span>
+            </>
+          )}
+        </button>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Left Column: Prop Picker + Players List */}
+        <div className="flex flex-col gap-5 lg:col-span-7">
+          {/* Prop Picker */}
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
+            <h2 className="font-display text-lg font-bold text-snow-50">
+              {t("lobby.chooseProp")}
+            </h2>
+            <div className="mt-3.5 grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
+              {PROPS.map((prop) => {
+                const isMine = me?.propId === prop.id;
+                const owners = roomState.players.filter(
+                  (p) => p.propId === prop.id
+                );
+                return (
+                  <button
+                    key={prop.id}
+                    type="button"
+                    onClick={() => onUpdateProfile({ propId: prop.id })}
+                    className={`relative flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center transition ${
+                      isMine
+                        ? "border-gold-400 bg-gold-400/15 shadow-lg shadow-gold-400/10"
+                        : "border-snow-50/10 bg-pine-950/55 hover:border-snow-50/30 hover:bg-pine-800/60"
+                    }`}
+                  >
+                    <img
+                      src={prop.imageUrl}
+                      alt={prop.name[locale]}
+                      className="h-10 w-10 object-contain"
+                    />
+                    <span className="line-clamp-1 text-[11px] font-medium text-snow-50/85">
+                      {prop.name[locale]}
+                    </span>
+                    {owners.length > 0 && (
+                      <div className="absolute top-1.5 right-1.5 flex -space-x-1">
+                        {owners.slice(0, 3).map((owner) => (
+                          <span
+                            key={owner.id}
+                            title={owner.name}
+                            className={`h-2.5 w-2.5 rounded-full border border-pine-950 ${
+                              owner.id === playerId
+                                ? "bg-gold-400"
+                                : "bg-emerald-400"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Players List */}
+          <section className="rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-snow-50">
+                <Users className="h-4.5 w-4.5 text-gold-300" />
+                <span>
+                  {t("lobby.playersTitle")} ({roomState.players.length})
+                </span>
+              </h2>
+            </div>
+
+            <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+              {roomState.players.map((player) => {
+                const prop = getPropById(player.propId);
+                const isSelf = player.id === playerId;
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
+                      isSelf
+                        ? "border-gold-400/40 bg-gold-400/10"
+                        : "border-snow-50/10 bg-pine-950/55"
+                    } ${!player.connected ? "opacity-55" : ""}`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <img
+                        src={prop.imageUrl}
+                        alt={prop.name[locale]}
+                        className="h-8 w-8 shrink-0 object-contain"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-snow-50">
+                            {player.name}
+                          </span>
+                          {player.isHost && (
+                            <span
+                              title={t("lobby.host")}
+                              className="inline-flex items-center gap-0.5 rounded bg-gold-400/20 px-1.5 py-0.5 text-[10px] font-bold text-gold-300"
+                            >
+                              <Crown className="h-3 w-3" />
+                            </span>
+                          )}
+                          {isSelf && (
+                            <span className="rounded bg-snow-50/10 px-1.5 py-0.5 text-[10px] font-semibold text-snow-50/75">
+                              {t("lobby.you")}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-snow-50/55">
+                          {prop.name[locale]}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {!player.connected && (
+                        <WifiOff
+                          className="h-3.5 w-3.5 text-crimson-300"
+                          aria-label={t("lobby.offline")}
+                        />
+                      )}
+                      {player.score > 0 && (
+                        <span className="rounded-lg bg-pine-800 px-2 py-0.5 text-xs font-bold text-gold-300">
+                          {t("lobby.pts", { score: player.score })}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Match Settings + Start */}
+        <aside className="flex flex-col gap-5 lg:col-span-5">
+          <section className="flex flex-1 flex-col justify-between gap-5 rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-display text-lg font-bold text-snow-50">
+                  <MapIcon className="h-4.5 w-4.5 text-gold-300" />
+                  <span>{t("lobby.settingsTitle")}</span>
+                </h2>
+                {!isHost && (
+                  <span className="rounded-full border border-snow-50/15 bg-pine-950/60 px-2.5 py-0.5 text-[11px] text-snow-50/65">
+                    {t("lobby.readOnlyHint")}
+                  </span>
+                )}
+              </div>
+
+              {/* Map Picker */}
+              <div>
+                <span className="text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  {t("lobby.mapLabel")}
+                </span>
+                <div className="mt-2 grid gap-2.5">
+                  {MAPS.map((map) => {
+                    const selected = roomState.settings.mapId === map.id;
+                    return (
+                      <button
+                        key={map.id}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          onUpdateSettings({
+                            mapId: map.id,
+                            mapAspectRatio: map.aspectRatio,
+                          })
+                        }
+                        className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                          selected
+                            ? "border-gold-400 bg-gold-400/15"
+                            : "border-snow-50/10 bg-pine-950/55 hover:border-snow-50/25"
+                        } ${!isHost ? "cursor-default" : ""}`}
+                      >
+                        <img
+                          src={map.imageUrl}
+                          alt={map.name[locale]}
+                          className="h-16 w-24 shrink-0 rounded-lg border border-snow-50/15 object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-bold text-snow-50">
+                              {map.name[locale]}
+                            </span>
+                            <span className="shrink-0 rounded-full border border-gold-400/30 bg-pine-900 px-2 py-0.5 text-[10px] font-semibold text-gold-300">
+                              {t(`lobby.difficulty.${map.difficulty}`)}
+                            </span>
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-xs text-snow-50/65">
+                            {map.description[locale]}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Hiding Duration */}
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>{t("lobby.hidingTime")}</span>
+                </span>
+                <div className="mt-2 grid grid-cols-4 gap-2">
+                  {HIDING_DURATIONS.map((sec) => {
+                    const active = roomState.settings.hidingDuration === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          onUpdateSettings({ hidingDuration: sec })
+                        }
+                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {sec}s
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Seeking Duration */}
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>{t("lobby.seekingTime")}</span>
+                </span>
+                <div className="mt-2 grid grid-cols-4 gap-2">
+                  {SEEKING_DURATIONS.map((sec) => {
+                    const active = roomState.settings.seekingDuration === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          onUpdateSettings({ seekingDuration: sec })
+                        }
+                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {sec}s
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Seeker Mode */}
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  <Shuffle className="h-3.5 w-3.5" />
+                  <span>{t("lobby.seekerMode")}</span>
+                </span>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {(["sequential", "random"] as SeekerMode[]).map((mode) => {
+                    const active = roomState.settings.seekerMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => onUpdateSettings({ seekerMode: mode })}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {t(`lobby.mode.${mode}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Max Rounds */}
+              <div>
+                <span className="text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  {t("lobby.maxRounds")}
+                </span>
+                <div className="mt-2 grid grid-cols-5 gap-2">
+                  {ROUND_COUNTS.map((count) => {
+                    const active = roomState.settings.maxRounds === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => onUpdateSettings({ maxRounds: count })}
+                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {count === 0 ? t("lobby.roundsFree") : count}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Start Match CTA */}
+            <div className="border-t border-snow-50/10 pt-4">
+              {isHost ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={!canStart}
+                    onClick={onStartGame}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-crimson-500 px-5 py-3.5 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+                  >
+                    <Play className="h-4.5 w-4.5 fill-current" />
+                    <span>{t("lobby.startGame")}</span>
+                  </button>
+                  {!canStart && (
+                    <p className="mt-2 text-center text-xs text-amber-300/85">
+                      {t("lobby.needMorePlayers")}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <div className="rounded-xl border border-snow-50/10 bg-pine-950/60 px-4 py-3 text-center text-xs font-medium text-snow-50/70">
+                  {t("lobby.waitingHost")}
+                </div>
+              )}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  );
+}

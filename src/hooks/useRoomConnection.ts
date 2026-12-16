@@ -1,0 +1,258 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PartySocket from "partysocket";
+import type {
+  ClientMessage,
+  PlayerPublic,
+  RoomSettings,
+  RoomStateSnapshot,
+  ServerMessage,
+  SystemEventCode,
+} from "../../shared/types";
+
+export type ConnectionStatus =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "disconnected";
+
+export type SeekResultPayload = Extract<ServerMessage, { type: "SEEK_RESULT" }>;
+
+export interface SeekPingItem {
+  id: string;
+  hit: boolean;
+  x: number;
+  y: number;
+  timestamp: number;
+}
+
+interface UseRoomConnectionOptions {
+  roomCode: string | null;
+  playerName: string;
+  propId: string;
+  onSeekResult?: (msg: SeekResultPayload) => void;
+  onSystemEvent?: (code: SystemEventCode, actorName?: string) => void;
+  onErrorMessage?: (message: string) => void;
+}
+
+const PLAYER_ID_KEY = "santaseek_player_id";
+const PING_TTL_MS = 2600;
+
+function getOrCreatePlayerId(): string {
+  try {
+    const existing = sessionStorage.getItem(PLAYER_ID_KEY);
+    if (existing) return existing;
+    const created =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `p_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem(PLAYER_ID_KEY, created);
+    return created;
+  } catch {
+    return `p_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+export function useRoomConnection({
+  roomCode,
+  playerName,
+  propId,
+  onSeekResult,
+  onSystemEvent,
+  onErrorMessage,
+}: UseRoomConnectionOptions) {
+  const playerId = useMemo(() => getOrCreatePlayerId(), []);
+  const socketRef = useRef<PartySocket | null>(null);
+  const hasConnectedOnceRef = useRef(false);
+
+  const profileRef = useRef({ playerName, propId });
+  profileRef.current = { playerName, propId };
+
+  const callbacksRef = useRef({
+    onSeekResult,
+    onSystemEvent,
+    onErrorMessage,
+  });
+  callbacksRef.current = {
+    onSeekResult,
+    onSystemEvent,
+    onErrorMessage,
+  };
+
+  const [roomState, setRoomState] = useState<RoomStateSnapshot | null>(null);
+  const [connectionStatus, setConnectionStatus] =
+    useState<ConnectionStatus>("idle");
+  const [clockOffset, setClockOffset] = useState(0);
+  const [recentPings, setRecentPings] = useState<SeekPingItem[]>([]);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [reconnectNonce, setReconnectNonce] = useState(0);
+
+  const send = useCallback((msg: ClientMessage) => {
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(msg));
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!roomCode) {
+      socketRef.current = null;
+      hasConnectedOnceRef.current = false;
+      setRoomState(null);
+      setConnectionStatus("idle");
+      setRecentPings([]);
+      setLastError(null);
+      return;
+    }
+
+    const host = import.meta.env.VITE_PARTYKIT_HOST || "127.0.0.1:1999";
+    hasConnectedOnceRef.current = false;
+    setConnectionStatus("connecting");
+    setLastError(null);
+
+    const socket = new PartySocket({
+      host,
+      room: roomCode.toLowerCase(),
+      id: playerId,
+    });
+    socketRef.current = socket;
+
+    const handleOpen = () => {
+      hasConnectedOnceRef.current = true;
+      setConnectionStatus("connected");
+      setLastError(null);
+      socket.send(
+        JSON.stringify({
+          type: "JOIN",
+          playerId,
+          name: profileRef.current.playerName,
+          propId: profileRef.current.propId,
+        } satisfies ClientMessage)
+      );
+      socket.send(
+        JSON.stringify({
+          type: "PING",
+          clientTime: Date.now(),
+        } satisfies ClientMessage)
+      );
+    };
+
+    const handleMessage = (event: MessageEvent) => {
+      if (typeof event.data !== "string") return;
+      let msg: ServerMessage;
+      try {
+        msg = JSON.parse(event.data) as ServerMessage;
+      } catch {
+        return;
+      }
+
+      switch (msg.type) {
+        case "ROOM_STATE":
+          setRoomState(msg.state);
+          setClockOffset(msg.state.serverNow - Date.now());
+          break;
+        case "PONG": {
+          const rtt = Date.now() - msg.clientTime;
+          const estimatedServerNow = msg.serverNow + rtt / 2;
+          setClockOffset(estimatedServerNow - Date.now());
+          break;
+        }
+        case "SEEK_RESULT": {
+          const ping: SeekPingItem = {
+            id: msg.id,
+            hit: msg.hit,
+            x: msg.x,
+            y: msg.y,
+            timestamp: Date.now(),
+          };
+          setRecentPings((prev) => [...prev.slice(-18), ping]);
+          window.setTimeout(() => {
+            setRecentPings((prev) => prev.filter((p) => p.id !== ping.id));
+          }, PING_TTL_MS);
+          callbacksRef.current.onSeekResult?.(msg);
+          break;
+        }
+        case "SYSTEM_EVENT":
+          callbacksRef.current.onSystemEvent?.(msg.code, msg.actorName);
+          break;
+        case "ERROR":
+          setLastError(msg.message);
+          callbacksRef.current.onErrorMessage?.(msg.message);
+          break;
+        default:
+          break;
+      }
+    };
+
+    const handleClose = () => {
+      setConnectionStatus(
+        hasConnectedOnceRef.current ? "reconnecting" : "disconnected"
+      );
+    };
+
+    const handleError = () => {
+      setConnectionStatus(
+        hasConnectedOnceRef.current ? "reconnecting" : "disconnected"
+      );
+    };
+
+    socket.addEventListener("open", handleOpen);
+    socket.addEventListener("message", handleMessage);
+    socket.addEventListener("close", handleClose);
+    socket.addEventListener("error", handleError);
+
+    return () => {
+      socket.removeEventListener("open", handleOpen);
+      socket.removeEventListener("message", handleMessage);
+      socket.removeEventListener("close", handleClose);
+      socket.removeEventListener("error", handleError);
+      socket.close();
+      if (socketRef.current === socket) {
+        socketRef.current = null;
+      }
+    };
+  }, [roomCode, playerId, reconnectNonce]);
+
+  const me: PlayerPublic | null = useMemo(() => {
+    if (!roomState) return null;
+    return roomState.players.find((p) => p.id === playerId) ?? null;
+  }, [roomState, playerId]);
+
+  const actions = useMemo(
+    () => ({
+      updateProfile: (patch: { name?: string; propId?: string }) =>
+        send({ type: "UPDATE_PROFILE", ...patch }),
+      updateSettings: (settings: Partial<RoomSettings>) =>
+        send({ type: "UPDATE_SETTINGS", settings }),
+      startGame: () => send({ type: "START_GAME" }),
+      setPlacement: (x: number, y: number, rotation: number) =>
+        send({ type: "SET_PLACEMENT", x, y, rotation }),
+      confirmPlacement: () => send({ type: "CONFIRM_PLACEMENT" }),
+      seekClick: (x: number, y: number) => send({ type: "SEEK_CLICK", x, y }),
+      nextRound: () => send({ type: "NEXT_ROUND" }),
+      backToLobby: () => send({ type: "BACK_TO_LOBBY" }),
+      resetMatch: () => send({ type: "RESET_MATCH" }),
+      forceEndRound: () => send({ type: "FORCE_END_ROUND" }),
+      leaveRoom: () => {
+        send({ type: "LEAVE" });
+      },
+    }),
+    [send]
+  );
+
+  const reconnect = useCallback(() => {
+    setReconnectNonce((n) => n + 1);
+  }, []);
+
+  return {
+    roomState,
+    connectionStatus,
+    playerId,
+    me,
+    clockOffset,
+    recentPings,
+    lastError,
+    actions,
+    reconnect,
+  };
+}
