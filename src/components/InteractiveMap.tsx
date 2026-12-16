@@ -6,11 +6,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
-import { Check, Crown, Minus, Plus, RotateCcw, X } from "lucide-react";
-import { GAME_CONSTANTS } from "../../shared/types";
+import { Check, Crown, Minus, Plus, RotateCcw, Snowflake, X } from "lucide-react";
+import { GAME_CONSTANTS, type ActiveBlizzard } from "../../shared/types";
 import type { MapDefinition } from "../data/maps";
 import { getPropById } from "../data/props";
-import type { SeekPingItem } from "../hooks/useRoomConnection";
+import type { SeekPingItem, TauntItem } from "../hooks/useRoomConnection";
 import { useI18n } from "../i18n/I18nContext";
 
 export type PlacementRenderVariant =
@@ -38,6 +38,9 @@ interface InteractiveMapProps {
   map: MapDefinition;
   placements: RenderPlacement[];
   pings?: SeekPingItem[];
+  blizzards?: ActiveBlizzard[];
+  taunts?: TauntItem[];
+  isSeekerView?: boolean;
   interactive?: boolean;
   disabledCursor?: boolean;
   onMapClick?: (x: number, y: number) => void;
@@ -49,6 +52,9 @@ export function InteractiveMap({
   map,
   placements,
   pings = [],
+  blizzards = [],
+  taunts = [],
+  isSeekerView = false,
   interactive = false,
   disabledCursor = false,
   onMapClick,
@@ -340,6 +346,59 @@ export function InteractiveMap({
                           </span>
                         </div>
                       )}
+                    </div>
+                  ))}
+
+                  {/* Localized Blizzards */}
+                  {blizzards.map((b) => (
+                    <div
+                      key={b.id}
+                      style={{
+                        left: `${b.x * 100}%`,
+                        top: `${b.y * 100}%`,
+                        width: `${b.radiusX * 2 * 100}%`,
+                        aspectRatio: "1 / 1",
+                        transform: "translate(-50%, -50%)",
+                      }}
+                      className={`pointer-events-none absolute z-30 flex items-center justify-center overflow-hidden rounded-full ${
+                        isSeekerView
+                          ? "border-2 border-sky-200/80 bg-[radial-gradient(circle,rgba(241,245,249,0.98)_0%,rgba(224,242,254,0.96)_58%,rgba(148,163,184,0.88)_100%)] backdrop-blur-md shadow-[0_0_32px_rgba(186,230,253,0.75)]"
+                          : "border-2 border-dashed border-sky-300/75 bg-[radial-gradient(circle,rgba(224,242,254,0.45)_0%,rgba(186,230,253,0.28)_68%,transparent_100%)] opacity-75"
+                      }`}
+                    >
+                      <div className="blizzard-vortex relative flex h-[86%] w-[86%] items-center justify-center rounded-full border border-dashed border-white/60">
+                        <Snowflake
+                          className={`${
+                            isSeekerView
+                              ? "h-1/3 w-1/3 text-sky-400/80"
+                              : "h-1/4 w-1/4 text-sky-200/75"
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* HO! HO! HO! Cone Taunts */}
+                  {taunts.map((taunt) => (
+                    <div
+                      key={taunt.id}
+                      style={{
+                        left: `${taunt.x * 100}%`,
+                        top: `${taunt.y * 100}%`,
+                        transform: "translate(-50%, -50%)",
+                      }}
+                      className="pointer-events-none absolute z-[45]"
+                    >
+                      <span className="absolute top-0 left-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full bg-gold-400/60" />
+                      <span className="taunt-cone-left absolute bottom-0 left-0 whitespace-nowrap font-display text-xs font-black tracking-wide text-crimson-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-sm">
+                        HO!
+                      </span>
+                      <span className="taunt-cone-center absolute bottom-0 left-0 whitespace-nowrap font-display text-sm font-black tracking-wide text-gold-300 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] sm:text-base">
+                        HO! HO!
+                      </span>
+                      <span className="taunt-cone-right absolute bottom-0 left-0 whitespace-nowrap font-display text-xs font-black tracking-wide text-snow-50 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-sm">
+                        HO!
+                      </span>
                     </div>
                   ))}
                 </div>

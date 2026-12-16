@@ -7,10 +7,13 @@ import {
 } from "partyserver";
 import {
   GAME_CONSTANTS,
+  REACTION_EMOJIS,
+  type ActiveBlizzard,
   type ClientMessage,
   type HealthResponse,
   type PlayerPublic,
   type PropPlacement,
+  type ReactionEmoji,
   type RoomPhase,
   type RoomSettings,
   type RoomStateSnapshot,
@@ -65,6 +68,7 @@ export class SantaSeekServer extends Server<Env> {
 
   private hostTransferTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private lobbyCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private blizzardCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private phaseTimeout: ReturnType<typeof setTimeout> | null = null;
 
   private phase: RoomPhase = "LOBBY";
@@ -74,6 +78,14 @@ export class SantaSeekServer extends Server<Env> {
   private phaseStartedAt: number | null = null;
   private phaseEndsAt: number | null = null;
   private seekerCooldownUntil = 0;
+  private seekerLivesMax: number | null = GAME_CONSTANTS.DEFAULT_SEEKER_LIVES;
+  private seekerLivesRemaining: number | null = GAME_CONSTANTS.DEFAULT_SEEKER_LIVES;
+  private seekerFindsCount = 0;
+  private activeBlizzards: ActiveBlizzard[] = [];
+  private blizzardUsedIds = new Set<string>();
+  private tauntedIds = new Set<string>();
+  private tauntCooldowns = new Map<string, number>();
+  private reactionCooldowns = new Map<string, number>();
   private roundResults: RoundResultsSummary | null = null;
 
   private settings: RoomSettings = {
@@ -83,6 +95,7 @@ export class SantaSeekServer extends Server<Env> {
     seekingDuration: 120,
     seekerMode: "sequential",
     maxRounds: 0,
+    seekerLives: GAME_CONSTANTS.DEFAULT_SEEKER_LIVES,
   };
 
   onRequest(req: Request): Response {
@@ -146,6 +159,15 @@ export class SantaSeekServer extends Server<Env> {
         break;
       case "SEEK_CLICK":
         this.handleSeekClick(sender, parsed.x, parsed.y);
+        break;
+      case "SEND_REACTION":
+        this.handleSendReaction(sender, parsed.emoji);
+        break;
+      case "CAST_BLIZZARD":
+        this.handleCastBlizzard(sender, parsed.x, parsed.y);
+        break;
+      case "TRIGGER_TAUNT":
+        this.handleTriggerTaunt(sender);
         break;
       case "NEXT_ROUND":
         this.handleNextRound(sender);
@@ -363,6 +385,20 @@ export class SantaSeekServer extends Server<Env> {
     ) {
       this.settings.maxRounds = Math.round(clamp(patch.maxRounds, 0, 20));
     }
+    if (patch.seekerLives === null) {
+      this.settings.seekerLives = null;
+    } else if (
+      typeof patch.seekerLives === "number" &&
+      Number.isFinite(patch.seekerLives)
+    ) {
+      this.settings.seekerLives = Math.round(
+        clamp(
+          patch.seekerLives,
+          GAME_CONSTANTS.MIN_SEEKER_LIVES,
+          GAME_CONSTANTS.MAX_SEEKER_LIVES
+        )
+      );
+    }
 
     this.broadcastState();
   }
@@ -527,6 +563,19 @@ export class SantaSeekServer extends Server<Env> {
       bestHit.found = true;
       bestHit.foundAt = now;
       bestHit.foundBy = player.id;
+      this.seekerFindsCount += 1;
+
+      let lifeRecovered = false;
+      if (
+        this.seekerFindsCount % GAME_CONSTANTS.FINDS_PER_LIFE_RECOVERY === 0 &&
+        this.seekerLivesMax !== null &&
+        this.seekerLivesRemaining !== null &&
+        this.seekerLivesRemaining < this.seekerLivesMax
+      ) {
+        this.seekerLivesRemaining += 1;
+        lifeRecovered = true;
+        this.broadcastEvent("LIFE_RECOVERED", player.name);
+      }
 
       const hider = this.players.get(bestHit.playerId);
       const resultMsg: ServerMessage = {
@@ -539,6 +588,8 @@ export class SantaSeekServer extends Server<Env> {
         seekerName: player.name,
         cooldownUntil: 0,
         timestamp: now,
+        livesRemaining: this.seekerLivesRemaining,
+        lifeRecovered,
         revealedPlacement: { ...bestHit },
         hiderName: hider?.name ?? "Hider",
         propId: bestHit.propId,
@@ -556,6 +607,12 @@ export class SantaSeekServer extends Server<Env> {
     }
 
     this.seekerCooldownUntil = now + GAME_CONSTANTS.MISS_COOLDOWN_MS;
+    let lifeLost = false;
+    if (this.seekerLivesRemaining !== null) {
+      this.seekerLivesRemaining = Math.max(0, this.seekerLivesRemaining - 1);
+      lifeLost = true;
+    }
+
     const missMsg: ServerMessage = {
       type: "SEEK_RESULT",
       id: eventId,
@@ -566,8 +623,148 @@ export class SantaSeekServer extends Server<Env> {
       seekerName: player.name,
       cooldownUntil: this.seekerCooldownUntil,
       timestamp: now,
+      livesRemaining: this.seekerLivesRemaining,
+      lifeLost,
     };
     this.broadcastMessage(missMsg);
+
+    if (this.seekerLivesRemaining === 0) {
+      this.broadcastEvent("OUT_OF_LIVES", player.name);
+      this.transitionToRoundResults("out_of_lives", now);
+      return;
+    }
+
+    this.broadcastState();
+  }
+
+  private handleSendReaction(conn: Connection, emoji: ReactionEmoji): void {
+    if (this.phase !== "SEEKING" && this.phase !== "ROUND_RESULTS") return;
+
+    const player = this.getPlayerByConn(conn);
+    if (!player) return;
+    if (this.phase === "SEEKING" && player.id === this.seekerId) return;
+    if (!REACTION_EMOJIS.includes(emoji)) return;
+
+    const now = Date.now();
+    const cooldownUntil = this.reactionCooldowns.get(player.id) ?? 0;
+    if (now < cooldownUntil) return;
+
+    this.reactionCooldowns.set(
+      player.id,
+      now + GAME_CONSTANTS.REACTION_COOLDOWN_MS
+    );
+
+    this.broadcastMessage({
+      type: "REACTION_BROADCAST",
+      id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+      emoji,
+      senderName: player.name,
+      timestamp: now,
+    });
+  }
+
+  private handleCastBlizzard(conn: Connection, x: number, y: number): void {
+    if (this.phase !== "SEEKING") return;
+
+    const player = this.getPlayerByConn(conn);
+    if (!player || !this.activeHiderIds.has(player.id)) return;
+    if (this.blizzardUsedIds.has(player.id)) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "BLIZZARD_USED",
+        message: "Blizzard already used this round.",
+      });
+      return;
+    }
+
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
+      return;
+    }
+
+    const now = Date.now();
+    this.pruneExpiredBlizzards(now);
+    if (this.activeBlizzards.length >= GAME_CONSTANTS.MAX_ACTIVE_BLIZZARDS) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "BLIZZARD_LIMIT",
+        message: "Maximum active blizzards reached.",
+      });
+      return;
+    }
+
+    const radiusX = Math.sqrt(
+      GAME_CONSTANTS.BLIZZARD_AREA_FRACTION /
+        (Math.PI * this.settings.mapAspectRatio)
+    );
+    const id = `bliz-${now}-${Math.random().toString(36).slice(2, 8)}`;
+    const endsAt = now + GAME_CONSTANTS.BLIZZARD_DURATION_MS;
+
+    this.blizzardUsedIds.add(player.id);
+    this.activeBlizzards.push({
+      id,
+      casterId: player.id,
+      casterName: player.name,
+      x: clamp(x, 0, 1),
+      y: clamp(y, 0, 1),
+      radiusX,
+      startedAt: now,
+      endsAt,
+    });
+
+    const cleanupTimer = setTimeout(() => {
+      this.blizzardCleanupTimers.delete(id);
+      this.activeBlizzards = this.activeBlizzards.filter((b) => b.id !== id);
+      if (this.phase === "SEEKING") {
+        this.broadcastState();
+      }
+    }, GAME_CONSTANTS.BLIZZARD_DURATION_MS);
+    this.blizzardCleanupTimers.set(id, cleanupTimer);
+
+    this.broadcastEvent("BLIZZARD_CAST", player.name);
+    this.broadcastState();
+  }
+
+  private handleTriggerTaunt(conn: Connection): void {
+    if (this.phase !== "SEEKING") return;
+
+    const player = this.getPlayerByConn(conn);
+    if (!player || !this.activeHiderIds.has(player.id)) return;
+
+    const placement = this.placements.get(player.id);
+    if (!placement || placement.found) return;
+
+    const now = Date.now();
+    const cooldownUntil = this.tauntCooldowns.get(player.id) ?? 0;
+    if (now < cooldownUntil) return;
+
+    // Sample a random point on the server inside a 10% map radius disk around the prop.
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.sqrt(Math.random()) * GAME_CONSTANTS.TAUNT_RADIUS_X;
+    const margin = GAME_CONSTANTS.SAFE_MARGIN;
+    const tx = clamp(
+      placement.x + Math.cos(angle) * dist,
+      margin,
+      1 - margin
+    );
+    const ty = clamp(
+      placement.y + Math.sin(angle) * dist * this.settings.mapAspectRatio,
+      margin,
+      1 - margin
+    );
+
+    this.tauntedIds.add(player.id);
+    this.tauntCooldowns.set(
+      player.id,
+      now + GAME_CONSTANTS.TAUNT_COOLDOWN_MS
+    );
+
+    this.broadcastMessage({
+      type: "TAUNT_TRIGGERED",
+      id: `taunt-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      x: tx,
+      y: ty,
+      timestamp: now,
+    });
     this.broadcastState();
   }
 
@@ -630,6 +827,7 @@ export class SantaSeekServer extends Server<Env> {
     if (this.phase !== "ROUND_RESULTS") return;
 
     this.clearPhaseTimers();
+    this.clearBlizzardTimers();
 
     if (this.roundResults?.isMatchComplete) {
       for (const p of this.players.values()) {
@@ -643,6 +841,13 @@ export class SantaSeekServer extends Server<Env> {
     this.seekerId = null;
     this.activeHiderIds.clear();
     this.placements.clear();
+    this.blizzardUsedIds.clear();
+    this.tauntedIds.clear();
+    this.tauntCooldowns.clear();
+    this.activeBlizzards = [];
+    this.seekerLivesMax = this.settings.seekerLives;
+    this.seekerLivesRemaining = this.settings.seekerLives;
+    this.seekerFindsCount = 0;
     this.phaseStartedAt = null;
     this.phaseEndsAt = null;
     this.seekerCooldownUntil = 0;
@@ -700,6 +905,7 @@ export class SantaSeekServer extends Server<Env> {
 
   private startNewRound(): void {
     this.clearPhaseTimers();
+    this.clearBlizzardTimers();
 
     const connected = this.getConnectedPlayers();
     if (connected.length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
@@ -713,6 +919,13 @@ export class SantaSeekServer extends Server<Env> {
     this.seekerId = chosenSeeker.id;
     this.activeHiderIds.clear();
     this.placements.clear();
+    this.blizzardUsedIds.clear();
+    this.tauntedIds.clear();
+    this.tauntCooldowns.clear();
+    this.activeBlizzards = [];
+    this.seekerLivesMax = this.settings.seekerLives;
+    this.seekerLivesRemaining = this.settings.seekerLives;
+    this.seekerFindsCount = 0;
     this.roundResults = null;
     this.seekerCooldownUntil = 0;
 
@@ -745,10 +958,12 @@ export class SantaSeekServer extends Server<Env> {
   }
 
   private transitionToRoundResults(
-    reason: "all_found" | "timeout" | "host_ended",
+    reason: "all_found" | "timeout" | "host_ended" | "out_of_lives",
     endedAt: number
   ): void {
     this.clearPhaseTimers();
+    this.clearBlizzardTimers();
+    this.activeBlizzards = [];
 
     const seekingDurationMs = this.settings.seekingDuration * 1000;
     const startedAt = this.phaseStartedAt ?? endedAt;
@@ -778,7 +993,11 @@ export class SantaSeekServer extends Server<Env> {
       const survivalBonus = placement.found
         ? 0
         : GAME_CONSTANTS.SCORING.HIDER_SURVIVAL_BONUS;
-      const pointsEarned = timePoints + survivalBonus;
+      const tauntBonus =
+        !placement.found && this.tauntedIds.has(hiderId)
+          ? GAME_CONSTANTS.SCORING.HIDER_TAUNT_SURVIVAL_BONUS
+          : 0;
+      const pointsEarned = timePoints + survivalBonus + tauntBonus;
 
       hider.score += pointsEarned;
 
@@ -791,6 +1010,7 @@ export class SantaSeekServer extends Server<Env> {
         totalScore: hider.score,
         survivedMs,
         survivedFullRound: !placement.found,
+        tauntBonus: tauntBonus > 0 ? tauntBonus : undefined,
       });
     }
 
@@ -982,6 +1202,17 @@ export class SantaSeekServer extends Server<Env> {
     void this.ctx.storage.deleteAlarm();
   }
 
+  private clearBlizzardTimers(): void {
+    for (const timer of this.blizzardCleanupTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.blizzardCleanupTimers.clear();
+  }
+
+  private pruneExpiredBlizzards(now = Date.now()): void {
+    this.activeBlizzards = this.activeBlizzards.filter((b) => b.endsAt > now);
+  }
+
   private scheduleHostTransfer(disconnectedHostId: string): void {
     this.clearTimerMapEntry(this.hostTransferTimers, disconnectedHostId);
     const timer = setTimeout(() => {
@@ -1052,6 +1283,7 @@ export class SantaSeekServer extends Server<Env> {
 
   private buildSnapshotForPlayer(viewerId: string): RoomStateSnapshot {
     const now = Date.now();
+    this.pruneExpiredBlizzards(now);
     const isActiveHider = this.activeHiderIds.has(viewerId);
     const isSeeker = viewerId === this.seekerId;
 
@@ -1113,6 +1345,9 @@ export class SantaSeekServer extends Server<Env> {
           isActiveHider: this.activeHiderIds.has(p.id),
           hasConfirmed: placement?.confirmed ?? false,
           found: placement?.found ?? false,
+          blizzardUsed: this.blizzardUsedIds.has(p.id),
+          tauntCooldownUntil: this.tauntCooldowns.get(p.id) ?? 0,
+          hasTaunted: this.tauntedIds.has(p.id),
           joinedAt: p.joinedAt,
         };
       });
@@ -1132,6 +1367,13 @@ export class SantaSeekServer extends Server<Env> {
       phaseStartedAt: this.phaseStartedAt,
       phaseEndsAt: this.phaseEndsAt,
       seekerCooldownUntil: this.seekerCooldownUntil,
+      seekerLivesMax: this.seekerLivesMax,
+      seekerLivesRemaining: this.seekerLivesRemaining,
+      seekerFindsCount: this.seekerFindsCount,
+      activeBlizzards:
+        this.phase === "SEEKING"
+          ? this.activeBlizzards.map((b) => ({ ...b }))
+          : [],
       roundResults: this.roundResults,
       serverNow: now,
     };

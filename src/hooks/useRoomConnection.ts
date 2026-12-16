@@ -3,6 +3,7 @@ import PartySocket from "partysocket";
 import type {
   ClientMessage,
   PlayerPublic,
+  ReactionEmoji,
   RoomSettings,
   RoomStateSnapshot,
   ServerMessage,
@@ -26,11 +27,27 @@ export interface SeekPingItem {
   timestamp: number;
 }
 
+export interface FloatingReactionItem {
+  id: string;
+  emoji: ReactionEmoji;
+  senderName: string;
+  timestamp: number;
+  offsetX: number;
+}
+
+export interface TauntItem {
+  id: string;
+  x: number;
+  y: number;
+  timestamp: number;
+}
+
 interface UseRoomConnectionOptions {
   roomCode: string | null;
   playerName: string;
   propId: string;
   onSeekResult?: (msg: SeekResultPayload) => void;
+  onTauntTriggered?: (taunt: TauntItem) => void;
   onSystemEvent?: (code: SystemEventCode, actorName?: string) => void;
   onErrorMessage?: (message: string) => void;
 }
@@ -38,6 +55,8 @@ interface UseRoomConnectionOptions {
 const PLAYER_ID_KEY = "santaseek_player_id";
 const PARTY_NAME = "santa-seek-room";
 const PING_TTL_MS = 2600;
+const REACTION_TTL_MS = 3200;
+const TAUNT_TTL_MS = 2800;
 
 function getOrCreatePlayerId(): string {
   try {
@@ -59,6 +78,7 @@ export function useRoomConnection({
   playerName,
   propId,
   onSeekResult,
+  onTauntTriggered,
   onSystemEvent,
   onErrorMessage,
 }: UseRoomConnectionOptions) {
@@ -71,11 +91,13 @@ export function useRoomConnection({
 
   const callbacksRef = useRef({
     onSeekResult,
+    onTauntTriggered,
     onSystemEvent,
     onErrorMessage,
   });
   callbacksRef.current = {
     onSeekResult,
+    onTauntTriggered,
     onSystemEvent,
     onErrorMessage,
   };
@@ -85,6 +107,10 @@ export function useRoomConnection({
     useState<ConnectionStatus>("idle");
   const [clockOffset, setClockOffset] = useState(0);
   const [recentPings, setRecentPings] = useState<SeekPingItem[]>([]);
+  const [recentReactions, setRecentReactions] = useState<
+    FloatingReactionItem[]
+  >([]);
+  const [recentTaunts, setRecentTaunts] = useState<TauntItem[]>([]);
   const [lastError, setLastError] = useState<string | null>(null);
   const [reconnectNonce, setReconnectNonce] = useState(0);
 
@@ -102,6 +128,8 @@ export function useRoomConnection({
       setRoomState(null);
       setConnectionStatus("idle");
       setRecentPings([]);
+      setRecentReactions([]);
+      setRecentTaunts([]);
       setLastError(null);
       return;
     }
@@ -174,6 +202,34 @@ export function useRoomConnection({
           callbacksRef.current.onSeekResult?.(msg);
           break;
         }
+        case "REACTION_BROADCAST": {
+          const item: FloatingReactionItem = {
+            id: msg.id,
+            emoji: msg.emoji,
+            senderName: msg.senderName,
+            timestamp: Date.now(),
+            offsetX: Math.round((Math.random() - 0.5) * 44),
+          };
+          setRecentReactions((prev) => [...prev.slice(-14), item]);
+          window.setTimeout(() => {
+            setRecentReactions((prev) => prev.filter((r) => r.id !== item.id));
+          }, REACTION_TTL_MS);
+          break;
+        }
+        case "TAUNT_TRIGGERED": {
+          const taunt: TauntItem = {
+            id: msg.id,
+            x: msg.x,
+            y: msg.y,
+            timestamp: Date.now(),
+          };
+          setRecentTaunts((prev) => [...prev.slice(-8), taunt]);
+          window.setTimeout(() => {
+            setRecentTaunts((prev) => prev.filter((t) => t.id !== taunt.id));
+          }, TAUNT_TTL_MS);
+          callbacksRef.current.onTauntTriggered?.(taunt);
+          break;
+        }
         case "SYSTEM_EVENT":
           callbacksRef.current.onSystemEvent?.(msg.code, msg.actorName);
           break;
@@ -231,6 +287,11 @@ export function useRoomConnection({
         send({ type: "SET_PLACEMENT", x, y, rotation }),
       confirmPlacement: () => send({ type: "CONFIRM_PLACEMENT" }),
       seekClick: (x: number, y: number) => send({ type: "SEEK_CLICK", x, y }),
+      sendReaction: (emoji: ReactionEmoji) =>
+        send({ type: "SEND_REACTION", emoji }),
+      castBlizzard: (x: number, y: number) =>
+        send({ type: "CAST_BLIZZARD", x, y }),
+      triggerTaunt: () => send({ type: "TRIGGER_TAUNT" }),
       nextRound: () => send({ type: "NEXT_ROUND" }),
       backToLobby: () => send({ type: "BACK_TO_LOBBY" }),
       resetMatch: () => send({ type: "RESET_MATCH" }),
@@ -253,6 +314,8 @@ export function useRoomConnection({
     me,
     clockOffset,
     recentPings,
+    recentReactions,
+    recentTaunts,
     lastError,
     actions,
     reconnect,

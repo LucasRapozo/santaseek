@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GAME_CONSTANTS, type RoomPhase, type SystemEventCode } from "../shared/types";
 import { ConnectionBanner } from "./components/ConnectionBanner";
+import { FloatingReactions } from "./components/FloatingReactions";
 import { Header } from "./components/Header";
 import { HidingPhase } from "./components/HidingPhase";
 import { HomeScreen } from "./components/HomeScreen";
@@ -110,6 +111,17 @@ function SantaSeekApp() {
         case "SEEKER_DISCONNECTED":
           if (actorName) pushToast(t("toast.seekerDisconnected", { name: actorName }), "warning");
           break;
+        case "LIFE_RECOVERED":
+          soundEngine.playLifeRecovered();
+          if (actorName) pushToast(t("toast.lifeRecovered", { name: actorName }), "success");
+          break;
+        case "OUT_OF_LIVES":
+          if (actorName) pushToast(t("toast.outOfLives", { name: actorName }), "warning");
+          break;
+        case "BLIZZARD_CAST":
+          soundEngine.playBlizzard();
+          if (actorName) pushToast(t("toast.blizzardCast", { name: actorName }), "info");
+          break;
         default:
           break;
       }
@@ -124,15 +136,29 @@ function SantaSeekApp() {
     [pushToast]
   );
 
-  const { roomState, connectionStatus, playerId, clockOffset, recentPings, actions, reconnect } =
-    useRoomConnection({
-      roomCode,
-      playerName: playerName.trim() || "Noel",
-      propId,
-      onSeekResult: handleSeekResult,
-      onSystemEvent: handleSystemEvent,
-      onErrorMessage: handleErrorMessage,
-    });
+  const handleTauntTriggered = useCallback(() => {
+    soundEngine.playSantaLaugh();
+  }, []);
+
+  const {
+    roomState,
+    connectionStatus,
+    playerId,
+    clockOffset,
+    recentPings,
+    recentReactions,
+    recentTaunts,
+    actions,
+    reconnect,
+  } = useRoomConnection({
+    roomCode,
+    playerName: playerName.trim() || "Noel",
+    propId,
+    onSeekResult: handleSeekResult,
+    onTauntTriggered: handleTauntTriggered,
+    onSystemEvent: handleSystemEvent,
+    onErrorMessage: handleErrorMessage,
+  });
 
   playerIdRef.current = playerId;
 
@@ -203,6 +229,7 @@ function SantaSeekApp() {
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      <FloatingReactions reactions={recentReactions} />
 
       {!roomCode ? (
         <HomeScreen
@@ -264,7 +291,11 @@ function SantaSeekApp() {
           playerId={playerId}
           clockOffset={clockOffset}
           recentPings={recentPings}
+          recentTaunts={recentTaunts}
           onSeekClick={actions.seekClick}
+          onCastBlizzard={actions.castBlizzard}
+          onTriggerTaunt={actions.triggerTaunt}
+          onSendReaction={actions.sendReaction}
           onForceEndRound={actions.forceEndRound}
         />
       ) : roomState.phase === "ROUND_RESULTS" ? (

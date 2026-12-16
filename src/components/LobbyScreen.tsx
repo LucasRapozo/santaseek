@@ -4,6 +4,7 @@ import {
   Clock,
   Copy,
   Crown,
+  Heart,
   Map as MapIcon,
   Play,
   Shuffle,
@@ -32,6 +33,7 @@ interface LobbyScreenProps {
 const HIDING_DURATIONS = [20, 35, 50, 60];
 const SEEKING_DURATIONS = [60, 90, 120, 180];
 const ROUND_COUNTS = [0, 3, 5, 8, 10];
+const SEEKER_LIVES_OPTIONS: Array<number | null> = [1, 2, 3, 4, 5, null];
 
 export function LobbyScreen({
   roomState,
@@ -395,6 +397,36 @@ export function LobbyScreen({
                         } disabled:cursor-default`}
                       >
                         {count === 0 ? t("lobby.roundsFree") : count}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Seeker Lives */}
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  <Heart className="h-3.5 w-3.5 text-crimson-400" />
+                  <span>{t("lobby.seekerLives")}</span>
+                </span>
+                <div className="mt-2 grid grid-cols-6 gap-2">
+                  {SEEKER_LIVES_OPTIONS.map((lives) => {
+                    const active = roomState.settings.seekerLives === lives;
+                    return (
+                      <button
+                        key={lives === null ? "inf" : lives}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          onUpdateSettings({ seekerLives: lives })
+                        }
+                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-crimson-400 bg-crimson-500/20 text-crimson-200"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {lives === null ? t("lobby.livesInfinite") : lives}
                       </button>
                     );
                   })}

@@ -90,9 +90,11 @@ export function RoundResultsPhase({
             )}
           </div>
           <h1 className="mt-1.5 font-display text-xl font-bold text-snow-50 sm:text-2xl">
-            {results.allFound
-              ? t("results.allFoundTitle")
-              : t("results.survivorsTitle", { count: results.survivedCount })}
+            {results.endedReason === "out_of_lives"
+              ? t("results.outOfLivesTitle")
+              : results.allFound
+                ? t("results.allFoundTitle")
+                : t("results.survivorsTitle", { count: results.survivedCount })}
           </h1>
         </div>
 
@@ -157,6 +159,11 @@ export function RoundResultsPhase({
                     : t("results.detailFoundAt", {
                         sec: Math.round((entry.survivedMs ?? 0) / 1000),
                       });
+                  if ((entry.tauntBonus ?? 0) > 0) {
+                    detailText += ` • ${t("results.detailTauntBonus", {
+                      bonus: entry.tauntBonus ?? 0,
+                    })}`;
+                  }
                 } else {
                   detailText = t("results.detailSeekerFinds", {
                     count: entry.findsCount ?? 0,

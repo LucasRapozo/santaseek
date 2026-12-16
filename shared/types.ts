@@ -11,14 +11,28 @@ export const GAME_CONSTANTS = {
   DEFAULT_PROP_ID: "santa-cat",
   DEFAULT_MAP_ID: "christmas-village",
   DEFAULT_MAP_ASPECT_RATIO: 1.6,
+  DEFAULT_SEEKER_LIVES: 3,
+  MIN_SEEKER_LIVES: 1,
+  MAX_SEEKER_LIVES: 5,
+  FINDS_PER_LIFE_RECOVERY: 5,
+  BLIZZARD_DURATION_MS: 5000,
+  BLIZZARD_AREA_FRACTION: 0.1,
+  MAX_ACTIVE_BLIZZARDS: 2,
+  TAUNT_RADIUS_X: 0.1,
+  TAUNT_COOLDOWN_MS: 20000,
+  REACTION_COOLDOWN_MS: 1500,
   SCORING: {
     HIDER_MAX_TIME_POINTS: 100,
     HIDER_SURVIVAL_BONUS: 50,
+    HIDER_TAUNT_SURVIVAL_BONUS: 25,
     SEEKER_POINTS_PER_FIND: 45,
     SEEKER_ALL_FOUND_BASE_BONUS: 20,
     SEEKER_ALL_FOUND_SPEED_BONUS_MAX: 80,
   },
 } as const;
+
+export const REACTION_EMOJIS = ["😂", "😱", "🥶", "👀", "🎄", "🔥"] as const;
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
 
 export type RoomPhase = "LOBBY" | "HIDING" | "SEEKING" | "ROUND_RESULTS";
 
@@ -31,6 +45,7 @@ export interface RoomSettings {
   seekingDuration: number;
   seekerMode: SeekerMode;
   maxRounds: number;
+  seekerLives: number | null;
 }
 
 export interface PlayerPublic {
@@ -44,6 +59,9 @@ export interface PlayerPublic {
   isActiveHider: boolean;
   hasConfirmed: boolean;
   found: boolean;
+  blizzardUsed: boolean;
+  tauntCooldownUntil: number;
+  hasTaunted: boolean;
   joinedAt: number;
 }
 
@@ -59,6 +77,17 @@ export interface PropPlacement {
   foundBy: string | null;
 }
 
+export interface ActiveBlizzard {
+  id: string;
+  casterId: string;
+  casterName: string;
+  x: number;
+  y: number;
+  radiusX: number;
+  startedAt: number;
+  endsAt: number;
+}
+
 export interface RoundScoreEntry {
   playerId: string;
   playerName: string;
@@ -68,6 +97,7 @@ export interface RoundScoreEntry {
   totalScore: number;
   survivedMs?: number;
   survivedFullRound?: boolean;
+  tauntBonus?: number;
   findsCount?: number;
   speedBonus?: number;
 }
@@ -80,7 +110,7 @@ export interface RoundResultsSummary {
   foundCount: number;
   survivedCount: number;
   allFound: boolean;
-  endedReason: "all_found" | "timeout" | "host_ended";
+  endedReason: "all_found" | "timeout" | "host_ended" | "out_of_lives";
   scores: RoundScoreEntry[];
   isMatchComplete: boolean;
 }
@@ -100,6 +130,10 @@ export interface RoomStateSnapshot {
   phaseStartedAt: number | null;
   phaseEndsAt: number | null;
   seekerCooldownUntil: number;
+  seekerLivesMax: number | null;
+  seekerLivesRemaining: number | null;
+  seekerFindsCount: number;
+  activeBlizzards: ActiveBlizzard[];
   roundResults: RoundResultsSummary | null;
   serverNow: number;
 }
@@ -112,6 +146,9 @@ export type ClientMessage =
   | { type: "SET_PLACEMENT"; x: number; y: number; rotation: number }
   | { type: "CONFIRM_PLACEMENT" }
   | { type: "SEEK_CLICK"; x: number; y: number }
+  | { type: "SEND_REACTION"; emoji: ReactionEmoji }
+  | { type: "CAST_BLIZZARD"; x: number; y: number }
+  | { type: "TRIGGER_TAUNT" }
   | { type: "NEXT_ROUND" }
   | { type: "BACK_TO_LOBBY" }
   | { type: "RESET_MATCH" }
@@ -125,7 +162,10 @@ export type SystemEventCode =
   | "PLAYER_LEFT"
   | "ALL_READY"
   | "AUTO_PLACED"
-  | "SEEKER_DISCONNECTED";
+  | "SEEKER_DISCONNECTED"
+  | "LIFE_RECOVERED"
+  | "OUT_OF_LIVES"
+  | "BLIZZARD_CAST";
 
 export type ServerMessage =
   | { type: "ROOM_STATE"; state: RoomStateSnapshot }
@@ -139,9 +179,26 @@ export type ServerMessage =
       seekerName: string;
       cooldownUntil: number;
       timestamp: number;
+      livesRemaining?: number | null;
+      lifeLost?: boolean;
+      lifeRecovered?: boolean;
       revealedPlacement?: PropPlacement;
       hiderName?: string;
       propId?: string;
+    }
+  | {
+      type: "REACTION_BROADCAST";
+      id: string;
+      emoji: ReactionEmoji;
+      senderName: string;
+      timestamp: number;
+    }
+  | {
+      type: "TAUNT_TRIGGERED";
+      id: string;
+      x: number;
+      y: number;
+      timestamp: number;
     }
   | { type: "SYSTEM_EVENT"; code: SystemEventCode; actorName?: string }
   | { type: "ERROR"; code: string; message: string }

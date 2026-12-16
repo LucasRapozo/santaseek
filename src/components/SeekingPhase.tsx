@@ -5,14 +5,24 @@ import {
   Clock,
   Eye,
   Flag,
+  Heart,
+  Infinity as InfinityIcon,
+  Megaphone,
   Search,
+  Snowflake,
   Sparkles,
+  X,
 } from "lucide-react";
-import { GAME_CONSTANTS, type RoomStateSnapshot } from "../../shared/types";
+import {
+  GAME_CONSTANTS,
+  REACTION_EMOJIS,
+  type ReactionEmoji,
+  type RoomStateSnapshot,
+} from "../../shared/types";
 import { getMapById } from "../data/maps";
 import { getPropById } from "../data/props";
 import { useCountdown } from "../hooks/useCountdown";
-import type { SeekPingItem } from "../hooks/useRoomConnection";
+import type { SeekPingItem, TauntItem } from "../hooks/useRoomConnection";
 import { useI18n } from "../i18n/I18nContext";
 import { soundEngine } from "../utils/sound";
 import { InteractiveMap, type RenderPlacement } from "./InteractiveMap";
@@ -22,7 +32,11 @@ interface SeekingPhaseProps {
   playerId: string;
   clockOffset: number;
   recentPings: SeekPingItem[];
+  recentTaunts: TauntItem[];
   onSeekClick: (x: number, y: number) => void;
+  onCastBlizzard: (x: number, y: number) => void;
+  onTriggerTaunt: () => void;
+  onSendReaction: (emoji: ReactionEmoji) => void;
   onForceEndRound: () => void;
 }
 
@@ -31,7 +45,11 @@ export function SeekingPhase({
   playerId,
   clockOffset,
   recentPings,
+  recentTaunts,
   onSeekClick,
+  onCastBlizzard,
+  onTriggerTaunt,
+  onSendReaction,
   onForceEndRound,
 }: SeekingPhaseProps) {
   const { locale, t } = useI18n();
@@ -45,6 +63,10 @@ export function SeekingPhase({
   const isSeeker = me?.isSeeker ?? false;
   const isActiveHider = me?.isActiveHider ?? false;
   const isHost = me?.isHost ?? false;
+
+  const [isTargetingBlizzard, setIsTargetingBlizzard] = useState(false);
+  const [reactionCooldownUntil, setReactionCooldownUntil] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { secondsLeft, progress } = useCountdown(
     roomState.phaseEndsAt,
@@ -79,6 +101,26 @@ export function SeekingPhase({
 
     return () => window.clearInterval(interval);
   }, [roomState.seekerCooldownUntil, clockOffset]);
+
+  // Keep a lightweight timer for taunt & reaction cooldown displays.
+  const myTauntCooldownUntil = me?.tauntCooldownUntil ?? 0;
+  useEffect(() => {
+    const serverNow = Date.now() + clockOffset;
+    const needsTauntTick = myTauntCooldownUntil > serverNow;
+    const needsReactionTick = reactionCooldownUntil > Date.now();
+    if (!needsTauntTick && !needsReactionTick) return;
+
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [myTauntCooldownUntil, reactionCooldownUntil, clockOffset]);
+
+  useEffect(() => {
+    if (me?.blizzardUsed) {
+      setIsTargetingBlizzard(false);
+    }
+  }, [me?.blizzardUsed]);
 
   const isOnCooldown = isSeeker && cooldownRemainingMs > 0;
   const cooldownPct = Math.min(
@@ -135,11 +177,39 @@ export function SeekingPhase({
   }, [roomState.placements, playerNames, playerId, isSeeker, isActiveHider]);
 
   const handleMapClick = (x: number, y: number) => {
-    if (!isSeeker || isOnCooldown) return;
-    onSeekClick(x, y);
+    if (isSeeker) {
+      if (isOnCooldown) return;
+      onSeekClick(x, y);
+      return;
+    }
+    if (isActiveHider && isTargetingBlizzard && !me?.blizzardUsed) {
+      setIsTargetingBlizzard(false);
+      onCastBlizzard(x, y);
+    }
+  };
+
+  const handleReactionClick = (emoji: ReactionEmoji) => {
+    if (Date.now() < reactionCooldownUntil) return;
+    setReactionCooldownUntil(Date.now() + GAME_CONSTANTS.REACTION_COOLDOWN_MS);
+    setNowMs(Date.now());
+    onSendReaction(emoji);
   };
 
   const seekerDisconnected = seeker ? !seeker.connected : false;
+  const livesMax = roomState.seekerLivesMax;
+  const livesRemaining = roomState.seekerLivesRemaining;
+
+  const blizzardsAtCap =
+    roomState.activeBlizzards.length >= GAME_CONSTANTS.MAX_ACTIVE_BLIZZARDS;
+  const canUseBlizzard =
+    isActiveHider && !(me?.blizzardUsed ?? false) && !blizzardsAtCap;
+
+  const tauntRemainingSec = Math.max(
+    0,
+    Math.ceil((myTauntCooldownUntil - (nowMs + clockOffset)) / 1000)
+  );
+  const canTaunt = isActiveHider && !(me?.found ?? false) && tauntRemainingSec === 0;
+  const reactionOnCooldown = nowMs < reactionCooldownUntil;
 
   return (
     <main className="mx-auto flex h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-col gap-2.5 px-3 py-3 sm:px-5">
@@ -181,6 +251,33 @@ export function SeekingPhase({
               total: roomState.hiderTotalCount,
             })}
           </span>
+
+          {/* Seeker Lives HUD */}
+          <div
+            className="flex items-center gap-1 rounded-lg border border-crimson-400/30 bg-pine-950/70 px-2.5 py-0.5 text-xs font-bold text-crimson-200"
+            title={t("seeking.livesLabel")}
+          >
+            {livesMax === null || livesRemaining === null ? (
+              <span className="inline-flex items-center gap-1 text-gold-300">
+                <Heart className="h-3.5 w-3.5 fill-crimson-500 text-crimson-400" />
+                <InfinityIcon className="h-3.5 w-3.5" />
+              </span>
+            ) : (
+              Array.from({ length: livesMax }, (_, idx) => {
+                const filled = idx < livesRemaining;
+                return (
+                  <Heart
+                    key={idx}
+                    className={`h-3.5 w-3.5 transition-all duration-200 ${
+                      filled
+                        ? "scale-100 fill-crimson-500 text-crimson-400"
+                        : "scale-90 text-snow-50/20"
+                    }`}
+                  />
+                );
+              })
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -258,10 +355,29 @@ export function SeekingPhase({
           map={map}
           placements={renderPlacements}
           pings={recentPings}
-          interactive={isSeeker && !isOnCooldown}
-          disabledCursor={isOnCooldown}
+          blizzards={roomState.activeBlizzards}
+          taunts={recentTaunts}
+          isSeekerView={isSeeker}
+          interactive={(isSeeker && !isOnCooldown) || isTargetingBlizzard}
+          disabledCursor={isSeeker && isOnCooldown}
           onMapClick={handleMapClick}
         />
+
+        {/* Blizzard Targeting Prompt */}
+        {isTargetingBlizzard && (
+          <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-sky-300/60 bg-pine-950/95 px-4 py-1.5 text-xs font-bold text-sky-200 shadow-xl backdrop-blur-md">
+            <Snowflake className="h-3.5 w-3.5 animate-spin text-sky-300" />
+            <span>{t("seeking.blizzardTarget")}</span>
+            <button
+              type="button"
+              onClick={() => setIsTargetingBlizzard(false)}
+              className="rounded-full bg-white/10 p-0.5 text-snow-50/80 hover:bg-white/20"
+              aria-label={t("seeking.blizzardCancel")}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Cooldown Indicator for Seeker */}
         {isOnCooldown && (
@@ -280,18 +396,94 @@ export function SeekingPhase({
             </div>
           </div>
         )}
-
-        {/* Spectator Status Banner */}
-        {!isSeeker && (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-gold-400/30 bg-pine-950/88 px-4 py-1.5 text-center text-xs font-semibold text-snow-50/90 shadow-lg backdrop-blur-md">
-            {isActiveHider
-              ? me?.found
-                ? t("seeking.spectatorFoundMsg")
-                : t("seeking.spectatorHiddenMsg")
-              : t("seeking.lateJoinerMsg")}
-          </div>
-        )}
       </div>
+
+      {/* Hider / Spectator Abilities & Reactions Bar */}
+      {!isSeeker && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-snow-50/12 bg-pine-900/90 px-3.5 py-2 shadow-xl backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2">
+            {isActiveHider && (
+              <>
+                <button
+                  type="button"
+                  disabled={!canUseBlizzard && !isTargetingBlizzard}
+                  onClick={() => setIsTargetingBlizzard((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    isTargetingBlizzard
+                      ? "border-sky-300 bg-sky-500/30 text-sky-100"
+                      : me?.blizzardUsed
+                        ? "border-snow-50/10 bg-pine-950/40 text-snow-50/40"
+                        : blizzardsAtCap
+                          ? "border-amber-400/35 bg-amber-500/10 text-amber-200/80"
+                          : "border-sky-300/45 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                  } disabled:cursor-not-allowed`}
+                >
+                  <Snowflake className="h-3.5 w-3.5" />
+                  <span>
+                    {isTargetingBlizzard
+                      ? t("seeking.blizzardCancel")
+                      : me?.blizzardUsed
+                        ? t("seeking.blizzardUsed")
+                        : blizzardsAtCap
+                          ? t("seeking.blizzardWaitSlot")
+                          : t("seeking.blizzardBtn")}
+                  </span>
+                </button>
+
+                {!(me?.found ?? false) && (
+                  <button
+                    type="button"
+                    disabled={!canTaunt}
+                    onClick={onTriggerTaunt}
+                    title={t("seeking.tauntBonusHint")}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      canTaunt
+                        ? "border-gold-400/50 bg-gold-400/20 text-gold-300 hover:bg-gold-400/30"
+                        : "border-snow-50/10 bg-pine-950/40 text-snow-50/45"
+                    } disabled:cursor-not-allowed`}
+                  >
+                    <Megaphone className="h-3.5 w-3.5" />
+                    <span>{t("seeking.tauntBtn")}</span>
+                    {tauntRemainingSec > 0 ? (
+                      <span className="font-mono text-[11px]">
+                        ({t("seeking.tauntCooldown", { sec: tauntRemainingSec })})
+                      </span>
+                    ) : (
+                      <span className="hidden rounded bg-pine-950/60 px-1.5 py-0.5 text-[10px] text-emerald-300 sm:inline">
+                        +25
+                      </span>
+                    )}
+                  </button>
+                )}
+              </>
+            )}
+
+            {!isActiveHider && (
+              <span className="text-xs font-medium text-snow-50/70">
+                {t("seeking.lateJoinerMsg")}
+              </span>
+            )}
+          </div>
+
+          {/* Live Emoji Reaction Strip */}
+          <div className="flex items-center gap-1">
+            <span className="mr-1 hidden text-[11px] font-semibold text-snow-50/60 sm:inline">
+              {t("seeking.reactionsLabel")}
+            </span>
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                disabled={reactionOnCooldown}
+                onClick={() => handleReactionClick(emoji)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-snow-50/10 bg-pine-950/60 text-base transition hover:scale-110 hover:border-gold-400/40 hover:bg-pine-800 disabled:opacity-45 disabled:hover:scale-100"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </main>
   );
 }
