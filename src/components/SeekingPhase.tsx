@@ -492,7 +492,7 @@ export function SeekingPhase({
 
       {/* Hider / Spectator Abilities & Reactions Bar */}
       {!isSeeker && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/90 px-3 py-2 shadow-xl backdrop-blur-md sm:px-3.5">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/90 px-3 py-2 shadow-xl backdrop-blur-md sm:px-3.5">
           <div className="flex flex-wrap items-center gap-2">
             {isActiveHider && (
               <>
@@ -558,7 +558,7 @@ export function SeekingPhase({
           </div>
 
           {/* Live Emoji Reaction Strip */}
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto">
             <span className="mr-1 hidden text-[11px] font-semibold text-snow-50/60 sm:inline">
               {t("seeking.reactionsLabel")}
             </span>
@@ -568,7 +568,7 @@ export function SeekingPhase({
                 type="button"
                 disabled={reactionOnCooldown}
                 onClick={() => handleReactionClick(emoji)}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-snow-50/10 bg-pine-950/60 text-base transition hover:scale-110 hover:border-gold-400/40 hover:bg-pine-800 disabled:opacity-45 disabled:hover:scale-100 sm:min-h-9 sm:min-w-9"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-snow-50/10 bg-pine-950/60 text-base leading-none transition-colors duration-150 hover:border-gold-400/40 hover:bg-white/15 disabled:opacity-45 disabled:hover:border-snow-50/10 disabled:hover:bg-pine-950/60 sm:h-9 sm:w-9"
               >
                 {emoji}
               </button>

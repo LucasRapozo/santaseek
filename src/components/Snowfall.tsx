@@ -28,17 +28,8 @@ export function Snowfall({ enabled }: { enabled: boolean }) {
     if (!ctx) return;
 
     let animId = 0;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width;
-      canvas.height = height;
-    };
-    resize();
-    window.addEventListener("resize", resize);
+    let width = document.documentElement.clientWidth || window.innerWidth;
+    let height = document.documentElement.clientHeight || window.innerHeight;
 
     const flakes: Snowflake[] = Array.from({ length: 55 }, () => ({
       x: Math.random() * width,
@@ -49,6 +40,21 @@ export function Snowfall({ enabled }: { enabled: boolean }) {
       phase: Math.random() * Math.PI * 2,
       opacity: 0.22 + Math.random() * 0.45,
     }));
+
+    const resize = () => {
+      width = document.documentElement.clientWidth || window.innerWidth;
+      height = document.documentElement.clientHeight || window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+      for (const f of flakes) {
+        if (f.x > width) f.x = Math.random() * width;
+        if (f.y > height) f.y = Math.random() * height;
+      }
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", resize);
 
     const tick = () => {
       ctx.clearRect(0, 0, width, height);
@@ -77,6 +83,7 @@ export function Snowfall({ enabled }: { enabled: boolean }) {
     return () => {
       window.cancelAnimationFrame(animId);
       window.removeEventListener("resize", resize);
+      viewport?.removeEventListener("resize", resize);
     };
   }, [enabled]);
 
@@ -86,7 +93,7 @@ export function Snowfall({ enabled }: { enabled: boolean }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-10"
+      className="pointer-events-none fixed inset-0 z-0 block h-full w-full"
     />
   );
 }

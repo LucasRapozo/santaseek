@@ -34,7 +34,7 @@ export function MusicPopover() {
         onClick={() => setOpen((o) => !o)}
         title={t("music.buttonTitle")}
         aria-expanded={open}
-        className={`flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg border p-1.5 text-xs font-semibold transition sm:px-2 ${
+        className={`flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-lg border p-1.5 text-xs font-semibold transition sm:min-h-9 sm:min-w-9 sm:px-2 ${
           state.isPlaying
             ? "border-gold-400/55 bg-gold-400/20 text-gold-300"
             : "border-snow-50/15 bg-pine-900/70 text-snow-50/75 hover:border-gold-400/35 hover:text-snow-50"
@@ -47,7 +47,7 @@ export function MusicPopover() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-76 max-w-[calc(100vw-1rem)] rounded-2xl border border-gold-400/30 bg-pine-950/95 p-3.5 shadow-2xl backdrop-blur-md">
+        <div className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-gold-400/30 bg-pine-950/95 p-3.5 shadow-2xl backdrop-blur-md sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-76">
           <div className="flex items-center justify-between gap-2">
             <span className="font-display text-sm font-bold text-snow-50">
               {t("music.title")}

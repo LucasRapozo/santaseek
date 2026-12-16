@@ -40,6 +40,8 @@ export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
 
 export type RoomPhase = "LOBBY" | "HIDING" | "SEEKING" | "ROUND_RESULTS";
 
+export type JoinIntent = "create" | "join";
+
 export type SeekerMode = "sequential" | "random";
 
 export interface RoomSettings {
@@ -144,7 +146,13 @@ export interface RoomStateSnapshot {
 }
 
 export type ClientMessage =
-  | { type: "JOIN"; playerId: string; name: string; propId: string }
+  | {
+      type: "JOIN";
+      playerId: string;
+      name: string;
+      propId: string;
+      intent: JoinIntent;
+    }
   | { type: "UPDATE_PROFILE"; name?: string; propId?: string }
   | { type: "UPDATE_SETTINGS"; settings: Partial<RoomSettings> }
   | { type: "START_GAME" }

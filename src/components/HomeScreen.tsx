@@ -1,5 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, PlusCircle, Search, Sparkles, Trophy, EyeOff } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  EyeOff,
+  PlusCircle,
+  Search,
+  Sparkles,
+  Trophy,
+  X,
+} from "lucide-react";
+import type { JoinIntent } from "../../shared/types";
 import { PROPS } from "../data/props";
 import { useI18n } from "../i18n/I18nContext";
 import {
@@ -12,14 +22,18 @@ interface HomeScreenProps {
   initialInviteCode: string | null;
   playerName: string;
   propId: string;
+  externalError?: string | null;
+  onClearExternalError?: () => void;
   onChangeProfile: (name: string, propId: string) => void;
-  onEnterRoom: (code: string) => void;
+  onEnterRoom: (code: string, intent: JoinIntent) => void;
 }
 
 export function HomeScreen({
   initialInviteCode,
   playerName,
   propId,
+  externalError = null,
+  onClearExternalError,
   onChangeProfile,
   onEnterRoom,
 }: HomeScreenProps) {
@@ -37,30 +51,55 @@ export function HomeScreen({
   };
 
   const handleCreateRoom = () => {
+    onClearExternalError?.();
     if (!ensureValidName()) return;
-    onEnterRoom(generateRoomCode());
+    onEnterRoom(generateRoomCode(), "create");
   };
 
   const handleJoinInvited = () => {
+    onClearExternalError?.();
     if (!initialInviteCode || !ensureValidName()) return;
-    onEnterRoom(initialInviteCode);
+    onEnterRoom(initialInviteCode, "join");
   };
 
   const handleJoinSubmit = (e: FormEvent) => {
     e.preventDefault();
+    onClearExternalError?.();
     if (!ensureValidName()) return;
     const normalized = normalizeRoomCode(joinCode);
     if (!isValidRoomCode(normalized)) {
       setErrorMsg(t("home.invalidCode"));
       return;
     }
-    onEnterRoom(normalized);
+    onEnterRoom(normalized, "join");
   };
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-6 px-4 py-8 sm:py-10">
+      {externalError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-crimson-400/50 bg-crimson-500/20 px-4 py-3 text-sm font-semibold text-crimson-100 shadow-lg backdrop-blur-md"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-crimson-300" />
+            <span className="break-words">{externalError}</span>
+          </div>
+          {onClearExternalError && (
+            <button
+              type="button"
+              onClick={onClearExternalError}
+              aria-label={t("common.close")}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-crimson-200/80 transition hover:bg-white/10 hover:text-snow-50"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl border border-gold-400/25 bg-gradient-to-br from-pine-900/95 via-pine-900/80 to-pine-800/90 p-6 shadow-2xl backdrop-blur-md sm:p-8">
+      <section className="relative min-w-0 overflow-hidden rounded-3xl border border-gold-400/25 bg-gradient-to-br from-pine-900/95 via-pine-900/80 to-pine-800/90 p-6 shadow-2xl backdrop-blur-md sm:p-8">
         <div className="pointer-events-none absolute -top-20 -right-20 h-60 w-60 rounded-full bg-crimson-500/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-20 h-60 w-60 rounded-full bg-gold-400/10 blur-3xl" />
 
@@ -112,9 +151,9 @@ export function HomeScreen({
       </section>
 
       {/* Profile + Actions Grid */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Player Profile Card */}
-        <section className="rounded-3xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md lg:col-span-6 sm:p-6">
+        <section className="min-w-0 rounded-3xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md lg:col-span-6 sm:p-6">
           <h2 className="font-display text-xl font-bold text-snow-50">
             {t("home.profileTitle")}
           </h2>
@@ -133,6 +172,7 @@ export function HomeScreen({
               value={playerName}
               onChange={(e) => {
                 setErrorMsg(null);
+                onClearExternalError?.();
                 onChangeProfile(e.target.value, propId);
               }}
               placeholder={t("home.nicknamePlaceholder")}
@@ -178,7 +218,7 @@ export function HomeScreen({
         </section>
 
         {/* Room Actions Column */}
-        <div className="flex flex-col gap-4 lg:col-span-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-6">
           {initialInviteCode && (
             <section className="rounded-3xl border border-gold-400/50 bg-gradient-to-r from-crimson-500/20 to-gold-400/15 p-5 shadow-xl backdrop-blur-md">
               <p className="text-sm font-semibold text-gold-300">
@@ -229,10 +269,11 @@ export function HomeScreen({
                 value={joinCode}
                 onChange={(e) => {
                   setErrorMsg(null);
+                  onClearExternalError?.();
                   setJoinCode(normalizeRoomCode(e.target.value));
                 }}
                 placeholder={t("home.codePlaceholder")}
-                className="w-full rounded-xl border border-snow-50/15 bg-pine-950/80 px-3.5 py-2.5 font-mono text-base font-bold tracking-widest text-snow-50 uppercase outline-none transition placeholder:text-snow-50/30 focus:border-gold-400"
+                className="min-w-0 flex-1 rounded-xl border border-snow-50/15 bg-pine-950/80 px-3.5 py-2.5 font-mono text-base font-bold tracking-widest text-snow-50 uppercase outline-none transition placeholder:text-snow-50/30 focus:border-gold-400"
               />
               <button
                 type="submit"

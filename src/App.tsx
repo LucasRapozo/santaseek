@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GAME_CONSTANTS, type RoomPhase, type SystemEventCode } from "../shared/types";
+import {
+  GAME_CONSTANTS,
+  type JoinIntent,
+  type RoomPhase,
+  type SystemEventCode,
+} from "../shared/types";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { FloatingReactions } from "./components/FloatingReactions";
 import { Header } from "./components/Header";
@@ -47,8 +52,12 @@ function loadStoredPropId(): string {
 
 function SantaSeekApp() {
   const { locale, t } = useI18n();
-  const [initialInviteCode] = useState<string | null>(() => getRoomCodeFromUrl());
+  const [initialInviteCode, setInitialInviteCode] = useState<string | null>(() =>
+    getRoomCodeFromUrl()
+  );
   const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [roomIntent, setRoomIntent] = useState<JoinIntent>("join");
+  const [homeError, setHomeError] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState<string>(loadStoredName);
   const [propId, setPropId] = useState<string>(loadStoredPropId);
   const [isMuted, setIsMuted] = useState<boolean>(() => soundEngine.isMuted());
@@ -141,6 +150,13 @@ function SantaSeekApp() {
     soundEngine.playSantaLaugh();
   }, []);
 
+  const handleRoomNotFound = useCallback(() => {
+    setRoomCode(null);
+    setInitialInviteCode(null);
+    setRoomCodeInUrl(null);
+    setHomeError(t("home.roomNotFound"));
+  }, [t]);
+
   const {
     roomState,
     connectionStatus,
@@ -153,12 +169,14 @@ function SantaSeekApp() {
     reconnect,
   } = useRoomConnection({
     roomCode,
+    intent: roomIntent,
     playerName: playerName.trim() || "Noel",
     propId,
     onSeekResult: handleSeekResult,
     onTauntTriggered: handleTauntTriggered,
     onSystemEvent: handleSystemEvent,
     onErrorMessage: handleErrorMessage,
+    onRoomNotFound: handleRoomNotFound,
   });
 
   playerIdRef.current = playerId;
@@ -202,7 +220,9 @@ function SantaSeekApp() {
     }
   };
 
-  const handleEnterRoom = (code: string) => {
+  const handleEnterRoom = (code: string, intent: JoinIntent) => {
+    setHomeError(null);
+    setRoomIntent(intent);
     setRoomCode(code);
   };
 
@@ -224,7 +244,7 @@ function SantaSeekApp() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col bg-pine-950 text-snow-50">
+    <div className="relative isolate flex min-h-dvh w-full flex-col overflow-x-clip bg-pine-950 text-snow-50">
       <Snowfall enabled={snowEnabled} />
 
       <Header
@@ -243,82 +263,86 @@ function SantaSeekApp() {
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <FloatingReactions reactions={recentReactions} />
 
-      {!roomCode ? (
-        <HomeScreen
-          initialInviteCode={initialInviteCode}
-          playerName={playerName}
-          propId={propId}
-          onChangeProfile={handleChangeProfile}
-          onEnterRoom={handleEnterRoom}
-        />
-      ) : !roomState ? (
-        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-          <div className="max-w-md rounded-2xl border border-gold-400/25 bg-pine-900/85 p-6 shadow-xl">
-            <p className="text-base font-semibold text-snow-50">
-              {connectionStatus === "disconnected"
-                ? t("conn.disconnected")
-                : t("conn.connecting")}
-            </p>
-            <p className="mt-2 text-xs text-snow-50/60">{t("conn.localHint")}</p>
-            {connectionStatus === "disconnected" && (
-              <button
-                type="button"
-                onClick={reconnect}
-                className="mt-4 rounded-xl bg-crimson-500 px-4 py-2 text-xs font-bold text-snow-50 transition hover:bg-crimson-400"
-              >
-                {t("conn.retry")}
-              </button>
-            )}
-          </div>
-        </main>
-      ) : roomState.phase === "LOBBY" ? (
-        <LobbyScreen
-          roomState={roomState}
-          playerId={playerId}
-          onUpdateProfile={(patch) => {
-            if (patch.name !== undefined || patch.propId !== undefined) {
-              handleChangeProfile(
-                patch.name ?? playerName,
-                patch.propId ?? propId
-              );
-            }
-            actions.updateProfile(patch);
-          }}
-          onUpdateSettings={actions.updateSettings}
-          onStartGame={actions.startGame}
-        />
-      ) : roomState.phase === "HIDING" ? (
-        <HidingPhase
-          roomState={roomState}
-          playerId={playerId}
-          clockOffset={clockOffset}
-          onSetPlacement={actions.setPlacement}
-          onConfirmPlacement={actions.confirmPlacement}
-          onPlayPlace={() => soundEngine.playPlace()}
-          onPlayConfirm={() => soundEngine.playConfirm()}
-        />
-      ) : roomState.phase === "SEEKING" ? (
-        <SeekingPhase
-          roomState={roomState}
-          playerId={playerId}
-          clockOffset={clockOffset}
-          recentPings={recentPings}
-          recentTaunts={recentTaunts}
-          onSeekClick={actions.seekClick}
-          onCastBlizzard={actions.castBlizzard}
-          onTriggerTaunt={actions.triggerTaunt}
-          onSendReaction={actions.sendReaction}
-          onForceEndRound={actions.forceEndRound}
-        />
-      ) : roomState.phase === "ROUND_RESULTS" ? (
-        <RoundResultsPhase
-          roomState={roomState}
-          playerId={playerId}
-          onNextRound={actions.nextRound}
-          onResetMatch={actions.resetMatch}
-          onBackToLobby={actions.backToLobby}
-        />
-      ) : null}
+      <div className="relative z-10 flex w-full min-w-0 flex-1 flex-col">
+        {!roomCode ? (
+          <HomeScreen
+            initialInviteCode={initialInviteCode}
+            playerName={playerName}
+            propId={propId}
+            externalError={homeError}
+            onClearExternalError={() => setHomeError(null)}
+            onChangeProfile={handleChangeProfile}
+            onEnterRoom={handleEnterRoom}
+          />
+        ) : !roomState ? (
+          <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
+            <div className="max-w-md rounded-2xl border border-gold-400/25 bg-pine-900/85 p-6 shadow-xl">
+              <p className="text-base font-semibold text-snow-50">
+                {connectionStatus === "disconnected"
+                  ? t("conn.disconnected")
+                  : t("conn.connecting")}
+              </p>
+              <p className="mt-2 text-xs text-snow-50/60">{t("conn.localHint")}</p>
+              {connectionStatus === "disconnected" && (
+                <button
+                  type="button"
+                  onClick={reconnect}
+                  className="mt-4 rounded-xl bg-crimson-500 px-4 py-2 text-xs font-bold text-snow-50 transition hover:bg-crimson-400"
+                >
+                  {t("conn.retry")}
+                </button>
+              )}
+            </div>
+          </main>
+        ) : roomState.phase === "LOBBY" ? (
+          <LobbyScreen
+            roomState={roomState}
+            playerId={playerId}
+            onUpdateProfile={(patch) => {
+              if (patch.name !== undefined || patch.propId !== undefined) {
+                handleChangeProfile(
+                  patch.name ?? playerName,
+                  patch.propId ?? propId
+                );
+              }
+              actions.updateProfile(patch);
+            }}
+            onUpdateSettings={actions.updateSettings}
+            onStartGame={actions.startGame}
+          />
+        ) : roomState.phase === "HIDING" ? (
+          <HidingPhase
+            roomState={roomState}
+            playerId={playerId}
+            clockOffset={clockOffset}
+            onSetPlacement={actions.setPlacement}
+            onConfirmPlacement={actions.confirmPlacement}
+            onPlayPlace={() => soundEngine.playPlace()}
+            onPlayConfirm={() => soundEngine.playConfirm()}
+          />
+        ) : roomState.phase === "SEEKING" ? (
+          <SeekingPhase
+            roomState={roomState}
+            playerId={playerId}
+            clockOffset={clockOffset}
+            recentPings={recentPings}
+            recentTaunts={recentTaunts}
+            onSeekClick={actions.seekClick}
+            onCastBlizzard={actions.castBlizzard}
+            onTriggerTaunt={actions.triggerTaunt}
+            onSendReaction={actions.sendReaction}
+            onForceEndRound={actions.forceEndRound}
+          />
+        ) : roomState.phase === "ROUND_RESULTS" ? (
+          <RoundResultsPhase
+            roomState={roomState}
+            playerId={playerId}
+            onNextRound={actions.nextRound}
+            onResetMatch={actions.resetMatch}
+            onBackToLobby={actions.backToLobby}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

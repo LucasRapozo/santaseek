@@ -19,10 +19,23 @@
   html,
   body,
   #root {
+    width: 100%;
     min-height: 100%;
+    overflow-x: clip;
     font-family: var(--font-sans);
     background-color: var(--color-pine-950);
     color: var(--color-snow-50);
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
   }
 
   button:not(:disabled),

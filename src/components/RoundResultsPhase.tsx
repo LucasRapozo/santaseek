@@ -120,9 +120,9 @@ export function RoundResultsPhase({
       </section>
 
       {/* Split Layout: Reveal Map + Scoreboards */}
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-12">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Full Reveal Map */}
-        <section className="relative h-[44dvh] min-h-[260px] sm:h-[480px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
+        <section className="relative h-[44dvh] min-h-[260px] min-w-0 sm:h-[480px] lg:col-span-7 lg:h-[calc(100dvh-14rem)] lg:min-h-[460px]">
           <InteractiveMap map={map} placements={renderPlacements} />
 
           {/* Map Legend */}
@@ -139,7 +139,7 @@ export function RoundResultsPhase({
         </section>
 
         {/* Right: Round Breakdown + Leaderboard + Host Controls */}
-        <aside className="flex flex-col gap-3.5 lg:col-span-5 lg:gap-4">
+        <aside className="flex min-w-0 flex-col gap-3.5 lg:col-span-5 lg:gap-4">
           {/* Mobile Tab Switcher */}
           <div className="grid grid-cols-2 gap-2 rounded-2xl border border-snow-50/12 bg-pine-900/85 p-1.5 lg:hidden">
             <button

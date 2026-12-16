@@ -11,6 +11,7 @@ import {
   type ActiveBlizzard,
   type ClientMessage,
   type HealthResponse,
+  type JoinIntent,
   type PlayerPublic,
   type PropPlacement,
   type ReactionEmoji,
@@ -69,8 +70,10 @@ export class SantaSeekServer extends Server<Env> {
   private hostTransferTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private lobbyCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private blizzardCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private emptyRoomCleanupTimer: ReturnType<typeof setTimeout> | null = null;
   private phaseTimeout: ReturnType<typeof setTimeout> | null = null;
 
+  private isInitialized = false;
   private phase: RoomPhase = "LOBBY";
   private roundNumber = 0;
   private hostId: string | null = null;
@@ -88,16 +91,20 @@ export class SantaSeekServer extends Server<Env> {
   private reactionCooldowns = new Map<string, number>();
   private roundResults: RoundResultsSummary | null = null;
 
-  private settings: RoomSettings = {
-    mapId: GAME_CONSTANTS.DEFAULT_MAP_ID,
-    mapAspectRatio: GAME_CONSTANTS.DEFAULT_MAP_ASPECT_RATIO,
-    hidingDuration: 35,
-    seekingDuration: 120,
-    seekerMode: "sequential",
-    maxRounds: null,
-    seekerLives: GAME_CONSTANTS.DEFAULT_SEEKER_LIVES,
-    blackoutSeconds: GAME_CONSTANTS.DEFAULT_BLACKOUT_SECONDS,
-  };
+  private static createDefaultSettings(): RoomSettings {
+    return {
+      mapId: GAME_CONSTANTS.DEFAULT_MAP_ID,
+      mapAspectRatio: GAME_CONSTANTS.DEFAULT_MAP_ASPECT_RATIO,
+      hidingDuration: 35,
+      seekingDuration: 120,
+      seekerMode: "sequential",
+      maxRounds: null,
+      seekerLives: GAME_CONSTANTS.DEFAULT_SEEKER_LIVES,
+      blackoutSeconds: GAME_CONSTANTS.DEFAULT_BLACKOUT_SECONDS,
+    };
+  }
+
+  private settings: RoomSettings = SantaSeekServer.createDefaultSettings();
 
   onRequest(req: Request): Response {
     if (req.method === "GET") {
@@ -141,7 +148,13 @@ export class SantaSeekServer extends Server<Env> {
         });
         break;
       case "JOIN":
-        this.handleJoin(sender, parsed.playerId, parsed.name, parsed.propId);
+        this.handleJoin(
+          sender,
+          parsed.playerId,
+          parsed.name,
+          parsed.propId,
+          parsed.intent
+        );
         break;
       case "UPDATE_PROFILE":
         this.handleUpdateProfile(sender, parsed.name, parsed.propId);
@@ -220,6 +233,8 @@ export class SantaSeekServer extends Server<Env> {
 
     if (this.phase === "LOBBY") {
       this.scheduleLobbyCleanup(playerId);
+    } else if (this.getConnectedPlayers().length === 0) {
+      this.scheduleEmptyRoomCleanup();
     }
 
     this.broadcastState();
@@ -239,7 +254,8 @@ export class SantaSeekServer extends Server<Env> {
     conn: Connection,
     rawPlayerId: string,
     rawName: string,
-    rawPropId: string
+    rawPropId: string,
+    rawIntent?: JoinIntent
   ): void {
     const playerId = (rawPlayerId ?? "").trim();
     if (!playerId) {
@@ -251,7 +267,27 @@ export class SantaSeekServer extends Server<Env> {
       return;
     }
 
+    const intent: JoinIntent = rawIntent === "create" ? "create" : "join";
+    if (intent === "join" && (!this.isInitialized || this.players.size === 0)) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "ROOM_NOT_FOUND",
+        message: "Room not found or already closed.",
+      });
+      try {
+        conn.close(4004, "ROOM_NOT_FOUND");
+      } catch {
+        // Ignore socket close errors.
+      }
+      return;
+    }
+
+    if (intent === "create") {
+      this.isInitialized = true;
+    }
+
     // Bind socket <-> playerId and cancel any pending disconnect timers.
+    this.clearEmptyRoomCleanupTimer();
     this.clearTimerMapEntry(this.hostTransferTimers, playerId);
     this.clearTimerMapEntry(this.lobbyCleanupTimers, playerId);
 
@@ -877,6 +913,11 @@ export class SantaSeekServer extends Server<Env> {
       }
     }
 
+    if (this.players.size === 0) {
+      this.resetRoomToUninitialized();
+      return;
+    }
+
     this.broadcastState();
   }
 
@@ -910,6 +951,15 @@ export class SantaSeekServer extends Server<Env> {
     player.connected = false;
     if (this.phase === "LOBBY") {
       this.players.delete(playerId);
+    }
+
+    if (this.players.size === 0) {
+      this.resetRoomToUninitialized();
+      return;
+    }
+
+    if (this.getConnectedPlayers().length === 0) {
+      this.scheduleEmptyRoomCleanup();
     }
 
     if (playerId === this.hostId) {
@@ -1250,10 +1300,71 @@ export class SantaSeekServer extends Server<Env> {
       const player = this.players.get(playerId);
       if (this.phase === "LOBBY" && player && !player.connected) {
         this.players.delete(playerId);
+        if (this.players.size === 0) {
+          this.resetRoomToUninitialized();
+          return;
+        }
         this.broadcastState();
       }
     }, LOBBY_DISCONNECT_CLEANUP_MS);
     this.lobbyCleanupTimers.set(playerId, timer);
+  }
+
+  private clearEmptyRoomCleanupTimer(): void {
+    if (this.emptyRoomCleanupTimer !== null) {
+      clearTimeout(this.emptyRoomCleanupTimer);
+      this.emptyRoomCleanupTimer = null;
+    }
+  }
+
+  private scheduleEmptyRoomCleanup(): void {
+    this.clearEmptyRoomCleanupTimer();
+    this.emptyRoomCleanupTimer = setTimeout(() => {
+      this.emptyRoomCleanupTimer = null;
+      if (this.getConnectedPlayers().length === 0) {
+        this.resetRoomToUninitialized();
+      }
+    }, LOBBY_DISCONNECT_CLEANUP_MS);
+  }
+
+  private resetRoomToUninitialized(): void {
+    this.clearPhaseTimers();
+    this.clearBlizzardTimers();
+    this.clearEmptyRoomCleanupTimer();
+    for (const timer of this.hostTransferTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.hostTransferTimers.clear();
+    for (const timer of this.lobbyCleanupTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.lobbyCleanupTimers.clear();
+
+    this.players.clear();
+    this.connToPlayer.clear();
+    this.playerToConn.clear();
+    this.placements.clear();
+    this.activeHiderIds.clear();
+    this.pastSeekerIds.clear();
+    this.blizzardUsedIds.clear();
+    this.tauntedIds.clear();
+    this.tauntCooldowns.clear();
+    this.reactionCooldowns.clear();
+    this.activeBlizzards = [];
+
+    this.phase = "LOBBY";
+    this.roundNumber = 0;
+    this.hostId = null;
+    this.seekerId = null;
+    this.phaseStartedAt = null;
+    this.phaseEndsAt = null;
+    this.seekerCooldownUntil = 0;
+    this.settings = SantaSeekServer.createDefaultSettings();
+    this.seekerLivesMax = this.settings.seekerLives;
+    this.seekerLivesRemaining = this.settings.seekerLives;
+    this.seekerFindsCount = 0;
+    this.roundResults = null;
+    this.isInitialized = false;
   }
 
   private transferHostNow(previousHostId: string): void {

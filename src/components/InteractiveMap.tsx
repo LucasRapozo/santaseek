@@ -50,14 +50,44 @@ interface InteractiveMapProps {
 const DRAG_THRESHOLD_MOUSE_PX = 6;
 const DRAG_THRESHOLD_TOUCH_PX = 8;
 
+type BlizzardTextureStatus = "idle" | "loading" | "available" | "unavailable";
+
+const BLIZZARD_TEXTURE_URL = "/effects/blizzard-cloud.png";
+let blizzardTextureCache: BlizzardTextureStatus = "idle";
+const blizzardTextureListeners = new Set<(status: BlizzardTextureStatus) => void>();
+
+function probeBlizzardTexture(): void {
+  if (typeof window === "undefined" || blizzardTextureCache !== "idle") {
+    return;
+  }
+  blizzardTextureCache = "loading";
+  const img = new Image();
+  img.onload = () => {
+    blizzardTextureCache =
+      img.naturalWidth > 0 && img.naturalHeight > 0
+        ? "available"
+        : "unavailable";
+    for (const listener of blizzardTextureListeners) {
+      listener(blizzardTextureCache);
+    }
+  };
+  img.onerror = () => {
+    blizzardTextureCache = "unavailable";
+    for (const listener of blizzardTextureListeners) {
+      listener(blizzardTextureCache);
+    }
+  };
+  img.src = BLIZZARD_TEXTURE_URL;
+}
+
 const BLIZZARD_CLOUD_PUFFS = [
-  { left: "50%", top: "50%", size: "66%", variant: "a", delay: "0s" },
-  { left: "28%", top: "42%", size: "52%", variant: "b", delay: "0.3s" },
-  { left: "72%", top: "38%", size: "50%", variant: "a", delay: "0.6s" },
-  { left: "34%", top: "70%", size: "48%", variant: "b", delay: "0.2s" },
-  { left: "68%", top: "68%", size: "52%", variant: "a", delay: "0.5s" },
-  { left: "50%", top: "24%", size: "46%", variant: "b", delay: "0.4s" },
-  { left: "48%", top: "76%", size: "44%", variant: "a", delay: "0.7s" },
+  { left: "50%", top: "50%", size: "66%", rotate: 0, variant: "a", delay: "0s" },
+  { left: "28%", top: "42%", size: "52%", rotate: -26, variant: "b", delay: "0.3s" },
+  { left: "72%", top: "38%", size: "50%", rotate: 32, variant: "a", delay: "0.6s" },
+  { left: "34%", top: "70%", size: "48%", rotate: -48, variant: "b", delay: "0.2s" },
+  { left: "68%", top: "68%", size: "52%", rotate: 40, variant: "a", delay: "0.5s" },
+  { left: "50%", top: "24%", size: "46%", rotate: 18, variant: "b", delay: "0.4s" },
+  { left: "48%", top: "76%", size: "44%", rotate: -18, variant: "a", delay: "0.7s" },
 ] as const;
 
 export function InteractiveMap({
@@ -94,6 +124,19 @@ export function InteractiveMap({
     x: 0.5,
     y: 0.5,
   });
+  const [blizzardTextureStatus, setBlizzardTextureStatus] =
+    useState<BlizzardTextureStatus>(() => blizzardTextureCache);
+
+  useEffect(() => {
+    blizzardTextureListeners.add(setBlizzardTextureStatus);
+    if (blizzards.length > 0 && blizzardTextureCache === "idle") {
+      probeBlizzardTexture();
+    }
+    setBlizzardTextureStatus(blizzardTextureCache);
+    return () => {
+      blizzardTextureListeners.delete(setBlizzardTextureStatus);
+    };
+  }, [blizzards.length]);
 
   const updateFlashlightFromClientPoint = useCallback(
     (clientX: number, clientY: number) => {
@@ -499,23 +542,41 @@ export function InteractiveMap({
                             top: puff.top,
                             width: puff.size,
                             height: puff.size,
-                            transform: "translate(-50%, -50%)",
+                            transform: `translate(-50%, -50%) rotate(${puff.rotate}deg)`,
                           }}
                           className="absolute"
                         >
-                          <div
-                            style={{
-                              animationDelay: puff.delay,
-                              background: isSeekerView
-                                ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.45) 82%, transparent 100%)"
-                                : "radial-gradient(circle at 42% 38%, rgba(240,249,255,0.68) 0%, rgba(186,230,253,0.42) 60%, transparent 100%)",
-                            }}
-                            className={`h-full w-full rounded-full ${
-                              puff.variant === "a"
-                                ? "blizzard-cloud-a"
-                                : "blizzard-cloud-b"
-                            }`}
-                          />
+                          {blizzardTextureStatus === "available" ? (
+                            <img
+                              src={BLIZZARD_TEXTURE_URL}
+                              alt=""
+                              draggable={false}
+                              style={{ animationDelay: puff.delay }}
+                              className={`pointer-events-none select-none h-full w-full object-contain ${
+                                puff.variant === "a"
+                                  ? "blizzard-cloud-a"
+                                  : "blizzard-cloud-b"
+                              } ${
+                                isSeekerView
+                                  ? "opacity-95 drop-shadow-[0_4px_12px_rgba(186,230,253,0.45)]"
+                                  : "opacity-75"
+                              }`}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                animationDelay: puff.delay,
+                                background: isSeekerView
+                                  ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.45) 82%, transparent 100%)"
+                                  : "radial-gradient(circle at 42% 38%, rgba(240,249,255,0.68) 0%, rgba(186,230,253,0.42) 60%, transparent 100%)",
+                              }}
+                              className={`h-full w-full rounded-full ${
+                                puff.variant === "a"
+                                  ? "blizzard-cloud-a"
+                                  : "blizzard-cloud-b"
+                              }`}
+                            />
+                          )}
                         </div>
                       ))}
 

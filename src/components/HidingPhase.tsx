@@ -272,7 +272,7 @@ export function HidingPhase({
       </div>
 
       {/* Bottom Floating Control Dock */}
-      <div className="flex flex-col gap-2.5 rounded-2xl border border-snow-50/15 bg-pine-900/90 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 max-w-full flex-col gap-2.5 rounded-2xl border border-snow-50/15 bg-pine-900/90 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-400/35 bg-pine-950/75 p-1.5">

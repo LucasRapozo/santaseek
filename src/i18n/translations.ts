@@ -54,6 +54,7 @@ export const TRANSLATIONS = {
     "home.joinBtn": "Entrar",
     "home.invalidCode": "Digite um código válido (4 a 6 caracteres).",
     "home.missingName": "Escolha um apelido antes de entrar.",
+    "home.roomNotFound": "Sala não encontrada ou já encerrada.",
 
     "lobby.roomCode": "Código da Sala",
     "lobby.copyLink": "Copiar Link de Convite",
@@ -219,6 +220,7 @@ export const TRANSLATIONS = {
     "home.joinBtn": "Join",
     "home.invalidCode": "Enter a valid room code (4 to 6 characters).",
     "home.missingName": "Please enter a nickname first.",
+    "home.roomNotFound": "Room not found or already closed.",
 
     "lobby.roomCode": "Room Code",
     "lobby.copyLink": "Copy Invite Link",

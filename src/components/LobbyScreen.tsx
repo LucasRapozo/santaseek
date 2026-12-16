@@ -6,8 +6,10 @@ import {
   Crown,
   Heart,
   Map as MapIcon,
+  Minus,
   Moon,
   Play,
+  Plus,
   Shuffle,
   Users,
   WifiOff,
@@ -74,7 +76,10 @@ export function LobbyScreen({
 
   const applyCustomRounds = (raw: string) => {
     const parsed = Number.parseInt(raw, 10);
-    if (!Number.isFinite(parsed)) return;
+    if (!Number.isFinite(parsed)) {
+      setCustomRoundsInput(String(roomState.settings.maxRounds ?? 7));
+      return;
+    }
     const clamped = Math.min(
       GAME_CONSTANTS.MAX_CUSTOM_ROUNDS,
       Math.max(GAME_CONSTANTS.MIN_CUSTOM_ROUNDS, parsed)
@@ -82,6 +87,25 @@ export function LobbyScreen({
     setCustomRoundsInput(String(clamped));
     onUpdateSettings({ maxRounds: clamped });
   };
+
+  const stepCustomRounds = (delta: number) => {
+    if (!isHost) return;
+    const currentParsed = Number.parseInt(customRoundsInput, 10);
+    const base = Number.isFinite(currentParsed)
+      ? currentParsed
+      : (roomState.settings.maxRounds ?? 7);
+    const next = Math.min(
+      GAME_CONSTANTS.MAX_CUSTOM_ROUNDS,
+      Math.max(GAME_CONSTANTS.MIN_CUSTOM_ROUNDS, base + delta)
+    );
+    setCustomRoundsInput(String(next));
+    onUpdateSettings({ maxRounds: next });
+  };
+
+  const parsedCustomRounds = Number.parseInt(customRoundsInput, 10);
+  const currentCustomRoundsValue = Number.isFinite(parsedCustomRounds)
+    ? parsedCustomRounds
+    : (roomState.settings.maxRounds ?? 7);
 
   const handleCopyInvite = async () => {
     try {
@@ -127,9 +151,9 @@ export function LobbyScreen({
         </button>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left Column: Prop Picker + Players List */}
-        <div className="flex flex-col gap-5 lg:col-span-7">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
           {/* Prop Picker */}
           <section className="rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
             <h2 className="font-display text-lg font-bold text-snow-50">
@@ -192,7 +216,7 @@ export function LobbyScreen({
               </h2>
             </div>
 
-            <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {roomState.players.map((player) => {
                 const prop = getPropById(player.propId);
                 const isSelf = player.id === playerId;
@@ -257,10 +281,10 @@ export function LobbyScreen({
         </div>
 
         {/* Right Column: Match Settings + Start */}
-        <aside className="flex flex-col gap-5 lg:col-span-5">
+        <aside className="flex min-w-0 flex-col gap-5 lg:col-span-5">
           <section className="flex flex-1 flex-col justify-between gap-5 rounded-2xl border border-snow-50/12 bg-pine-900/80 p-5 shadow-xl backdrop-blur-md">
             <div className="space-y-5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold text-snow-50">
                   <MapIcon className="h-4.5 w-4.5 text-gold-300" />
                   <span>{t("lobby.settingsTitle")}</span>
@@ -414,7 +438,7 @@ export function LobbyScreen({
                 <span className="text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
                   {t("lobby.maxRounds")}
                 </span>
-                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                <div className="mt-2 flex flex-wrap gap-2">
                   {ROUND_PRESETS.map((count) => {
                     const active =
                       !customRoundsOpen &&
@@ -428,7 +452,7 @@ export function LobbyScreen({
                           setCustomRoundsOpen(false);
                           onUpdateSettings({ maxRounds: count });
                         }}
-                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        className={`min-h-9 min-w-[3.25rem] flex-1 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                           active
                             ? "border-gold-400 bg-gold-400/20 text-gold-300"
                             : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
@@ -449,7 +473,7 @@ export function LobbyScreen({
                         applyCustomRounds(customRoundsInput || "7");
                       }
                     }}
-                    className={`col-span-2 rounded-xl border px-2 py-2 text-xs font-bold transition sm:col-span-1 ${
+                    className={`min-h-9 flex-1 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                       customRoundsOpen || isCustomRounds
                         ? "border-gold-400 bg-gold-400/20 text-gold-300"
                         : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
@@ -460,28 +484,57 @@ export function LobbyScreen({
                 </div>
 
                 {(customRoundsOpen || isCustomRounds) && (
-                  <div className="mt-2 flex items-center gap-2 rounded-xl border border-gold-400/25 bg-pine-950/60 px-3 py-2">
-                    <input
-                      type="number"
-                      min={GAME_CONSTANTS.MIN_CUSTOM_ROUNDS}
-                      max={GAME_CONSTANTS.MAX_CUSTOM_ROUNDS}
-                      disabled={!isHost}
-                      value={customRoundsInput}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setCustomRoundsInput(val);
-                        const num = Number.parseInt(val, 10);
-                        if (
-                          Number.isFinite(num) &&
-                          num >= GAME_CONSTANTS.MIN_CUSTOM_ROUNDS &&
-                          num <= GAME_CONSTANTS.MAX_CUSTOM_ROUNDS
-                        ) {
-                          onUpdateSettings({ maxRounds: num });
+                  <div className="mt-2 flex flex-wrap items-center gap-2.5 rounded-xl border border-gold-400/25 bg-pine-950/60 px-3 py-2">
+                    <div className="inline-flex items-center overflow-hidden rounded-lg border border-snow-50/15 bg-pine-900">
+                      <button
+                        type="button"
+                        disabled={
+                          !isHost ||
+                          currentCustomRoundsValue <=
+                            GAME_CONSTANTS.MIN_CUSTOM_ROUNDS
                         }
-                      }}
-                      onBlur={() => applyCustomRounds(customRoundsInput)}
-                      className="w-20 rounded-lg border border-snow-50/15 bg-pine-900 px-2.5 py-1 text-center font-mono text-sm font-bold text-gold-300 outline-none focus:border-gold-400 disabled:opacity-65"
-                    />
+                        onClick={() => stepCustomRounds(-1)}
+                        aria-label="Decrease rounds"
+                        className="flex h-9 w-9 items-center justify-center border-r border-snow-50/10 text-snow-50/80 transition hover:bg-pine-800 hover:text-gold-300 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-snow-50/80"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={GAME_CONSTANTS.MIN_CUSTOM_ROUNDS}
+                        max={GAME_CONSTANTS.MAX_CUSTOM_ROUNDS}
+                        disabled={!isHost}
+                        value={customRoundsInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomRoundsInput(val);
+                          const num = Number.parseInt(val, 10);
+                          if (
+                            Number.isFinite(num) &&
+                            num >= GAME_CONSTANTS.MIN_CUSTOM_ROUNDS &&
+                            num <= GAME_CONSTANTS.MAX_CUSTOM_ROUNDS
+                          ) {
+                            onUpdateSettings({ maxRounds: num });
+                          }
+                        }}
+                        onBlur={() => applyCustomRounds(customRoundsInput)}
+                        className="h-9 w-16 bg-transparent px-2 text-center font-mono text-sm font-bold text-gold-300 outline-none disabled:opacity-65"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          !isHost ||
+                          currentCustomRoundsValue >=
+                            GAME_CONSTANTS.MAX_CUSTOM_ROUNDS
+                        }
+                        onClick={() => stepCustomRounds(1)}
+                        aria-label="Increase rounds"
+                        className="flex h-9 w-9 items-center justify-center border-l border-snow-50/10 text-snow-50/80 transition hover:bg-pine-800 hover:text-gold-300 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-snow-50/80"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                     <span className="text-xs text-snow-50/70">
                       {t("lobby.roundsCustomHint")}
                     </span>

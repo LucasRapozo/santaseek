@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PartySocket from "partysocket";
+import type { CloseEvent as PartyCloseEvent } from "partysocket/ws";
 import type {
   ClientMessage,
+  JoinIntent,
   PlayerPublic,
   ReactionEmoji,
   RoomSettings,
@@ -44,12 +46,14 @@ export interface TauntItem {
 
 interface UseRoomConnectionOptions {
   roomCode: string | null;
+  intent: JoinIntent;
   playerName: string;
   propId: string;
   onSeekResult?: (msg: SeekResultPayload) => void;
   onTauntTriggered?: (taunt: TauntItem) => void;
   onSystemEvent?: (code: SystemEventCode, actorName?: string) => void;
   onErrorMessage?: (message: string) => void;
+  onRoomNotFound?: (code: string, message: string) => void;
 }
 
 const PLAYER_ID_KEY = "santaseek_player_id";
@@ -75,16 +79,23 @@ function getOrCreatePlayerId(): string {
 
 export function useRoomConnection({
   roomCode,
+  intent,
   playerName,
   propId,
   onSeekResult,
   onTauntTriggered,
   onSystemEvent,
   onErrorMessage,
+  onRoomNotFound,
 }: UseRoomConnectionOptions) {
   const playerId = useMemo(() => getOrCreatePlayerId(), []);
   const socketRef = useRef<PartySocket | null>(null);
   const hasConnectedOnceRef = useRef(false);
+  const hasJoinedRoomRef = useRef(false);
+  const rejectedRef = useRef(false);
+
+  const intentRef = useRef(intent);
+  intentRef.current = intent;
 
   const profileRef = useRef({ playerName, propId });
   profileRef.current = { playerName, propId };
@@ -94,12 +105,14 @@ export function useRoomConnection({
     onTauntTriggered,
     onSystemEvent,
     onErrorMessage,
+    onRoomNotFound,
   });
   callbacksRef.current = {
     onSeekResult,
     onTauntTriggered,
     onSystemEvent,
     onErrorMessage,
+    onRoomNotFound,
   };
 
   const [roomState, setRoomState] = useState<RoomStateSnapshot | null>(null);
@@ -125,6 +138,8 @@ export function useRoomConnection({
     if (!roomCode) {
       socketRef.current = null;
       hasConnectedOnceRef.current = false;
+      hasJoinedRoomRef.current = false;
+      rejectedRef.current = false;
       setRoomState(null);
       setConnectionStatus("idle");
       setRecentPings([]);
@@ -136,6 +151,8 @@ export function useRoomConnection({
 
     const host = import.meta.env.VITE_PARTYKIT_HOST || "127.0.0.1:1999";
     hasConnectedOnceRef.current = false;
+    hasJoinedRoomRef.current = false;
+    rejectedRef.current = false;
     setConnectionStatus("connecting");
     setLastError(null);
 
@@ -151,12 +168,16 @@ export function useRoomConnection({
       hasConnectedOnceRef.current = true;
       setConnectionStatus("connected");
       setLastError(null);
+      const effectiveIntent: JoinIntent = hasJoinedRoomRef.current
+        ? "join"
+        : intentRef.current;
       socket.send(
         JSON.stringify({
           type: "JOIN",
           playerId,
           name: profileRef.current.playerName,
           propId: profileRef.current.propId,
+          intent: effectiveIntent,
         } satisfies ClientMessage)
       );
       socket.send(
@@ -178,6 +199,7 @@ export function useRoomConnection({
 
       switch (msg.type) {
         case "ROOM_STATE":
+          hasJoinedRoomRef.current = true;
           setRoomState(msg.state);
           setClockOffset(msg.state.serverNow - Date.now());
           break;
@@ -235,6 +257,12 @@ export function useRoomConnection({
           break;
         case "ERROR":
           setLastError(msg.message);
+          if (msg.code === "ROOM_NOT_FOUND") {
+            rejectedRef.current = true;
+            socket.close();
+            callbacksRef.current.onRoomNotFound?.(msg.code, msg.message);
+            break;
+          }
           callbacksRef.current.onErrorMessage?.(msg.message);
           break;
         default:
@@ -242,13 +270,24 @@ export function useRoomConnection({
       }
     };
 
-    const handleClose = () => {
+    const handleClose = (event: PartyCloseEvent) => {
+      if (rejectedRef.current) return;
+      if (event.code === 4004) {
+        rejectedRef.current = true;
+        socket.close();
+        callbacksRef.current.onRoomNotFound?.(
+          "ROOM_NOT_FOUND",
+          "Room not found or already closed."
+        );
+        return;
+      }
       setConnectionStatus(
         hasConnectedOnceRef.current ? "reconnecting" : "disconnected"
       );
     };
 
     const handleError = () => {
+      if (rejectedRef.current) return;
       setConnectionStatus(
         hasConnectedOnceRef.current ? "reconnecting" : "disconnected"
       );
