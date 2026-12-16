@@ -1,7 +1,76 @@
 import type * as Party from "partykit/server";
-import type { HealthResponse } from "../shared/types";
+import {
+  GAME_CONSTANTS,
+  type ClientMessage,
+  type HealthResponse,
+  type PlayerPublic,
+  type PropPlacement,
+  type RoomPhase,
+  type RoomSettings,
+  type RoomStateSnapshot,
+  type RoundResultsSummary,
+  type RoundScoreEntry,
+  type ServerMessage,
+  type SystemEventCode,
+} from "../shared/types";
+
+interface InternalPlayer {
+  id: string;
+  name: string;
+  propId: string;
+  score: number;
+  connected: boolean;
+  joinedAt: number;
+}
+
+const HOST_TRANSFER_GRACE_MS = 4000;
+const LOBBY_DISCONNECT_CLEANUP_MS = 20000;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function sanitizeName(raw: string | undefined, fallback: string): string {
+  const cleaned = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (!cleaned) return fallback;
+  return cleaned.slice(0, GAME_CONSTANTS.MAX_NAME_LENGTH);
+}
+
+function sanitizePropId(raw: string | undefined): string {
+  const cleaned = (raw ?? "").trim();
+  return cleaned || GAME_CONSTANTS.DEFAULT_PROP_ID;
+}
 
 export default class SantaSeekServer implements Party.Server {
+  private players = new Map<string, InternalPlayer>();
+  private connToPlayer = new Map<string, string>();
+  private playerToConn = new Map<string, Party.Connection>();
+  private placements = new Map<string, PropPlacement>();
+  private activeHiderIds = new Set<string>();
+  private pastSeekerIds = new Set<string>();
+
+  private hostTransferTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private lobbyCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private phaseTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  private phase: RoomPhase = "LOBBY";
+  private roundNumber = 0;
+  private hostId: string | null = null;
+  private seekerId: string | null = null;
+  private phaseStartedAt: number | null = null;
+  private phaseEndsAt: number | null = null;
+  private seekerCooldownUntil = 0;
+  private roundResults: RoundResultsSummary | null = null;
+
+  private settings: RoomSettings = {
+    mapId: GAME_CONSTANTS.DEFAULT_MAP_ID,
+    mapAspectRatio: GAME_CONSTANTS.DEFAULT_MAP_ASPECT_RATIO,
+    hidingDuration: 35,
+    seekingDuration: 120,
+    seekerMode: "sequential",
+    maxRounds: 0,
+  };
+
   constructor(readonly room: Party.Room) {}
 
   onRequest(req: Party.Request): Response {
@@ -14,6 +83,1062 @@ export default class SantaSeekServer implements Party.Server {
       return Response.json(payload);
     }
     return new Response("Method Not Allowed", { status: 405 });
+  }
+
+  onConnect(_conn: Party.Connection, _ctx: Party.ConnectionContext): void {
+    // Client sends JOIN immediately upon opening to bind persistent playerId.
+  }
+
+  onMessage(message: string | ArrayBuffer, sender: Party.Connection): void {
+    if (typeof message !== "string") return;
+
+    let parsed: ClientMessage;
+    try {
+      parsed = JSON.parse(message) as ClientMessage;
+    } catch {
+      this.sendToConnection(sender, {
+        type: "ERROR",
+        code: "INVALID_JSON",
+        message: "Malformed message payload.",
+      });
+      return;
+    }
+
+    if (!parsed || typeof parsed.type !== "string") return;
+
+    switch (parsed.type) {
+      case "PING":
+        this.sendToConnection(sender, {
+          type: "PONG",
+          clientTime: parsed.clientTime,
+          serverNow: Date.now(),
+        });
+        break;
+      case "JOIN":
+        this.handleJoin(sender, parsed.playerId, parsed.name, parsed.propId);
+        break;
+      case "UPDATE_PROFILE":
+        this.handleUpdateProfile(sender, parsed.name, parsed.propId);
+        break;
+      case "UPDATE_SETTINGS":
+        this.handleUpdateSettings(sender, parsed.settings);
+        break;
+      case "START_GAME":
+        this.handleStartGame(sender);
+        break;
+      case "SET_PLACEMENT":
+        this.handleSetPlacement(sender, parsed.x, parsed.y, parsed.rotation);
+        break;
+      case "CONFIRM_PLACEMENT":
+        this.handleConfirmPlacement(sender);
+        break;
+      case "SEEK_CLICK":
+        this.handleSeekClick(sender, parsed.x, parsed.y);
+        break;
+      case "NEXT_ROUND":
+        this.handleNextRound(sender);
+        break;
+      case "BACK_TO_LOBBY":
+        this.handleBackToLobby(sender);
+        break;
+      case "RESET_MATCH":
+        this.handleResetMatch(sender);
+        break;
+      case "FORCE_END_ROUND":
+        this.handleForceEndRound(sender);
+        break;
+      case "LEAVE":
+        this.handleLeave(sender);
+        break;
+      default:
+        break;
+    }
+  }
+
+  onClose(conn: Party.Connection): void {
+    const playerId = this.connToPlayer.get(conn.id);
+    if (!playerId) return;
+
+    this.connToPlayer.delete(conn.id);
+    const currentConn = this.playerToConn.get(playerId);
+    if (currentConn && currentConn.id !== conn.id) {
+      // Player already reconnected on a newer socket.
+      return;
+    }
+    this.playerToConn.delete(playerId);
+
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    player.connected = false;
+
+    if (
+      playerId === this.seekerId &&
+      (this.phase === "HIDING" || this.phase === "SEEKING")
+    ) {
+      this.broadcastEvent("SEEKER_DISCONNECTED", player.name);
+    }
+
+    if (playerId === this.hostId) {
+      this.scheduleHostTransfer(playerId);
+    }
+
+    if (this.phase === "LOBBY") {
+      this.scheduleLobbyCleanup(playerId);
+    }
+
+    this.broadcastState();
+  }
+
+  onAlarm(): void {
+    if (this.phaseEndsAt === null) return;
+    if (Date.now() + 50 >= this.phaseEndsAt) {
+      this.handlePhaseTimeout(this.roundNumber, this.phase);
+    } else {
+      // Re-arm if alarm fired slightly early.
+      void this.room.storage.setAlarm(this.phaseEndsAt);
+    }
+  }
+
+  private handleJoin(
+    conn: Party.Connection,
+    rawPlayerId: string,
+    rawName: string,
+    rawPropId: string
+  ): void {
+    const playerId = (rawPlayerId ?? "").trim();
+    if (!playerId) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "INVALID_PLAYER_ID",
+        message: "Missing player identifier.",
+      });
+      return;
+    }
+
+    // Bind socket <-> playerId and cancel any pending disconnect timers.
+    this.clearTimerMapEntry(this.hostTransferTimers, playerId);
+    this.clearTimerMapEntry(this.lobbyCleanupTimers, playerId);
+
+    const previousConn = this.playerToConn.get(playerId);
+    if (previousConn && previousConn.id !== conn.id) {
+      this.connToPlayer.delete(previousConn.id);
+    }
+
+    this.connToPlayer.set(conn.id, playerId);
+    this.playerToConn.set(playerId, conn);
+
+    const existing = this.players.get(playerId);
+    if (existing) {
+      existing.connected = true;
+      if (this.phase === "LOBBY") {
+        existing.name = sanitizeName(rawName, existing.name);
+        existing.propId = sanitizePropId(rawPropId);
+      }
+      if (!this.hostId || !this.players.get(this.hostId)?.connected) {
+        this.hostId = playerId;
+      }
+      this.broadcastState();
+      return;
+    }
+
+    const fallbackName = `Player ${this.players.size + 1}`;
+    const player: InternalPlayer = {
+      id: playerId,
+      name: sanitizeName(rawName, fallbackName),
+      propId: sanitizePropId(rawPropId),
+      score: 0,
+      connected: true,
+      joinedAt: Date.now(),
+    };
+
+    this.players.set(playerId, player);
+
+    if (!this.hostId || !this.players.get(this.hostId)?.connected) {
+      this.hostId = playerId;
+    }
+
+    this.broadcastEvent("PLAYER_JOINED", player.name);
+    this.broadcastState();
+  }
+
+  private handleUpdateProfile(
+    conn: Party.Connection,
+    name?: string,
+    propId?: string
+  ): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player) return;
+
+    if (this.phase !== "LOBBY") {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "INVALID_PHASE",
+        message: "Profile can only be updated in the lobby.",
+      });
+      return;
+    }
+
+    if (name !== undefined) {
+      player.name = sanitizeName(name, player.name);
+    }
+    if (propId !== undefined) {
+      player.propId = sanitizePropId(propId);
+    }
+
+    this.broadcastState();
+  }
+
+  private handleUpdateSettings(
+    conn: Party.Connection,
+    patch: Partial<RoomSettings>
+  ): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player) return;
+
+    if (player.id !== this.hostId) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "NOT_HOST",
+        message: "Only the host can change room settings.",
+      });
+      return;
+    }
+
+    if (this.phase !== "LOBBY") {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "INVALID_PHASE",
+        message: "Settings can only be changed in the lobby.",
+      });
+      return;
+    }
+
+    if (typeof patch.mapId === "string" && patch.mapId.trim()) {
+      this.settings.mapId = patch.mapId.trim();
+    }
+    if (
+      typeof patch.mapAspectRatio === "number" &&
+      Number.isFinite(patch.mapAspectRatio)
+    ) {
+      this.settings.mapAspectRatio = clamp(patch.mapAspectRatio, 0.4, 3.0);
+    }
+    if (
+      typeof patch.hidingDuration === "number" &&
+      Number.isFinite(patch.hidingDuration)
+    ) {
+      this.settings.hidingDuration = Math.round(
+        clamp(patch.hidingDuration, 10, 120)
+      );
+    }
+    if (
+      typeof patch.seekingDuration === "number" &&
+      Number.isFinite(patch.seekingDuration)
+    ) {
+      this.settings.seekingDuration = Math.round(
+        clamp(patch.seekingDuration, 30, 300)
+      );
+    }
+    if (
+      patch.seekerMode === "sequential" ||
+      patch.seekerMode === "random"
+    ) {
+      this.settings.seekerMode = patch.seekerMode;
+    }
+    if (
+      typeof patch.maxRounds === "number" &&
+      Number.isFinite(patch.maxRounds)
+    ) {
+      this.settings.maxRounds = Math.round(clamp(patch.maxRounds, 0, 20));
+    }
+
+    this.broadcastState();
+  }
+
+  private handleStartGame(conn: Party.Connection): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player) return;
+
+    if (player.id !== this.hostId) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "NOT_HOST",
+        message: "Only the host can start the game.",
+      });
+      return;
+    }
+
+    if (this.phase !== "LOBBY") return;
+
+    const connectedPlayers = this.getConnectedPlayers();
+    if (connectedPlayers.length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "NOT_ENOUGH_PLAYERS",
+        message: "At least 2 connected players are required to start.",
+      });
+      return;
+    }
+
+    for (const p of this.players.values()) {
+      p.score = 0;
+    }
+    this.roundNumber = 0;
+    this.pastSeekerIds.clear();
+    this.seekerId = null;
+
+    this.startNewRound();
+  }
+
+  private handleSetPlacement(
+    conn: Party.Connection,
+    x: number,
+    y: number,
+    rotation: number
+  ): void {
+    if (this.phase !== "HIDING") return;
+
+    const player = this.getPlayerByConn(conn);
+    if (!player || !this.activeHiderIds.has(player.id)) return;
+
+    const existing = this.placements.get(player.id);
+    if (existing?.confirmed) return;
+
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(rotation)
+    ) {
+      return;
+    }
+
+    const margin = GAME_CONSTANTS.PLACEMENT_MARGIN;
+    const clampedX = clamp(x, margin, 1 - margin);
+    const clampedY = clamp(y, margin, 1 - margin);
+    const clampedRot = Math.round(
+      clamp(rotation, GAME_CONSTANTS.MIN_ROTATION, GAME_CONSTANTS.MAX_ROTATION)
+    );
+
+    this.placements.set(player.id, {
+      playerId: player.id,
+      propId: player.propId,
+      x: clampedX,
+      y: clampedY,
+      rotation: clampedRot,
+      confirmed: false,
+      found: false,
+      foundAt: null,
+      foundBy: null,
+    });
+
+    this.broadcastState();
+  }
+
+  private handleConfirmPlacement(conn: Party.Connection): void {
+    if (this.phase !== "HIDING") return;
+
+    const player = this.getPlayerByConn(conn);
+    if (!player || !this.activeHiderIds.has(player.id)) return;
+
+    const placement = this.placements.get(player.id);
+    if (!placement) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "NO_PLACEMENT",
+        message: "Place your prop on the map before confirming.",
+      });
+      return;
+    }
+
+    if (placement.confirmed) return;
+    placement.confirmed = true;
+
+    const allConnectedHidersConfirmed = Array.from(this.activeHiderIds).every(
+      (hiderId) => {
+        const hider = this.players.get(hiderId);
+        if (!hider?.connected) return true;
+        return this.placements.get(hiderId)?.confirmed === true;
+      }
+    );
+
+    if (allConnectedHidersConfirmed && this.activeHiderIds.size > 0) {
+      this.broadcastEvent("ALL_READY");
+      this.transitionToSeeking();
+      return;
+    }
+
+    this.broadcastState();
+  }
+
+  private handleSeekClick(conn: Party.Connection, x: number, y: number): void {
+    if (this.phase !== "SEEKING") return;
+
+    const player = this.getPlayerByConn(conn);
+    if (!player || player.id !== this.seekerId) return;
+
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      x < 0 ||
+      x > 1 ||
+      y < 0 ||
+      y > 1
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    if (now < this.seekerCooldownUntil) {
+      return;
+    }
+
+    const clickX = clamp(x, 0, 1);
+    const clickY = clamp(y, 0, 1);
+
+    let bestHit: PropPlacement | null = null;
+    let bestDist = Infinity;
+
+    for (const placement of this.placements.values()) {
+      if (placement.found) continue;
+      const dx = clickX - placement.x;
+      const dy = (clickY - placement.y) / this.settings.mapAspectRatio;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= GAME_CONSTANTS.HIT_RADIUS_X && dist < bestDist) {
+        bestDist = dist;
+        bestHit = placement;
+      }
+    }
+
+    const eventId = `${now}-${Math.random().toString(36).slice(2, 8)}`;
+
+    if (bestHit) {
+      bestHit.found = true;
+      bestHit.foundAt = now;
+      bestHit.foundBy = player.id;
+
+      const hider = this.players.get(bestHit.playerId);
+      const resultMsg: ServerMessage = {
+        type: "SEEK_RESULT",
+        id: eventId,
+        hit: true,
+        x: bestHit.x,
+        y: bestHit.y,
+        seekerId: player.id,
+        seekerName: player.name,
+        cooldownUntil: 0,
+        timestamp: now,
+        revealedPlacement: { ...bestHit },
+        hiderName: hider?.name ?? "Hider",
+        propId: bestHit.propId,
+      };
+      this.broadcastMessage(resultMsg);
+
+      const remaining = this.getRemainingHiddenCount();
+      if (remaining === 0) {
+        this.transitionToRoundResults("all_found", now);
+        return;
+      }
+
+      this.broadcastState();
+      return;
+    }
+
+    this.seekerCooldownUntil = now + GAME_CONSTANTS.MISS_COOLDOWN_MS;
+    const missMsg: ServerMessage = {
+      type: "SEEK_RESULT",
+      id: eventId,
+      hit: false,
+      x: clickX,
+      y: clickY,
+      seekerId: player.id,
+      seekerName: player.name,
+      cooldownUntil: this.seekerCooldownUntil,
+      timestamp: now,
+    };
+    this.broadcastMessage(missMsg);
+    this.broadcastState();
+  }
+
+  private handleNextRound(conn: Party.Connection): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player || player.id !== this.hostId) return;
+    if (this.phase !== "ROUND_RESULTS") return;
+
+    if (
+      this.settings.maxRounds > 0 &&
+      this.roundNumber >= this.settings.maxRounds
+    ) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "MATCH_COMPLETE",
+        message: "Maximum number of rounds reached.",
+      });
+      return;
+    }
+
+    if (this.getConnectedPlayers().length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "NOT_ENOUGH_PLAYERS",
+        message: "At least 2 connected players are required.",
+      });
+      return;
+    }
+
+    this.startNewRound();
+  }
+
+  private handleResetMatch(conn: Party.Connection): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player || player.id !== this.hostId) return;
+    if (this.phase !== "ROUND_RESULTS") return;
+
+    if (this.getConnectedPlayers().length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "NOT_ENOUGH_PLAYERS",
+        message: "At least 2 connected players are required.",
+      });
+      return;
+    }
+
+    for (const p of this.players.values()) {
+      p.score = 0;
+    }
+    this.roundNumber = 0;
+    this.pastSeekerIds.clear();
+    this.seekerId = null;
+
+    this.startNewRound();
+  }
+
+  private handleBackToLobby(conn: Party.Connection): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player || player.id !== this.hostId) return;
+    if (this.phase !== "ROUND_RESULTS") return;
+
+    this.clearPhaseTimers();
+
+    if (this.roundResults?.isMatchComplete) {
+      for (const p of this.players.values()) {
+        p.score = 0;
+      }
+      this.roundNumber = 0;
+      this.pastSeekerIds.clear();
+    }
+
+    this.phase = "LOBBY";
+    this.seekerId = null;
+    this.activeHiderIds.clear();
+    this.placements.clear();
+    this.phaseStartedAt = null;
+    this.phaseEndsAt = null;
+    this.seekerCooldownUntil = 0;
+    this.roundResults = null;
+
+    // Remove disconnected players when returning to lobby.
+    for (const [id, p] of this.players.entries()) {
+      if (!p.connected) {
+        this.players.delete(id);
+      }
+    }
+
+    this.broadcastState();
+  }
+
+  private handleForceEndRound(conn: Party.Connection): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player || player.id !== this.hostId) return;
+
+    if (this.phase === "HIDING") {
+      this.autoPlaceMissingHiders();
+      this.transitionToSeeking();
+    } else if (this.phase === "SEEKING") {
+      this.transitionToRoundResults("host_ended", Date.now());
+    }
+  }
+
+  private handleLeave(conn: Party.Connection): void {
+    const playerId = this.connToPlayer.get(conn.id);
+    if (!playerId) return;
+
+    this.clearTimerMapEntry(this.hostTransferTimers, playerId);
+    this.clearTimerMapEntry(this.lobbyCleanupTimers, playerId);
+
+    this.connToPlayer.delete(conn.id);
+    if (this.playerToConn.get(playerId)?.id === conn.id) {
+      this.playerToConn.delete(playerId);
+    }
+
+    const player = this.players.get(playerId);
+    if (!player) return;
+
+    player.connected = false;
+    if (this.phase === "LOBBY") {
+      this.players.delete(playerId);
+    }
+
+    if (playerId === this.hostId) {
+      this.transferHostNow(playerId);
+    }
+
+    this.broadcastEvent("PLAYER_LEFT", player.name);
+    this.broadcastState();
+  }
+
+  private startNewRound(): void {
+    this.clearPhaseTimers();
+
+    const connected = this.getConnectedPlayers();
+    if (connected.length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
+      this.phase = "LOBBY";
+      this.broadcastState();
+      return;
+    }
+
+    const chosenSeeker = this.pickNextSeeker(connected);
+    this.roundNumber += 1;
+    this.seekerId = chosenSeeker.id;
+    this.activeHiderIds.clear();
+    this.placements.clear();
+    this.roundResults = null;
+    this.seekerCooldownUntil = 0;
+
+    for (const p of connected) {
+      if (p.id !== this.seekerId) {
+        this.activeHiderIds.add(p.id);
+      }
+    }
+
+    const now = Date.now();
+    this.phase = "HIDING";
+    this.phaseStartedAt = now;
+    this.phaseEndsAt = now + this.settings.hidingDuration * 1000;
+
+    this.schedulePhaseEnd(this.phaseEndsAt);
+    this.broadcastState();
+  }
+
+  private transitionToSeeking(): void {
+    this.clearPhaseTimers();
+
+    const now = Date.now();
+    this.phase = "SEEKING";
+    this.phaseStartedAt = now;
+    this.phaseEndsAt = now + this.settings.seekingDuration * 1000;
+    this.seekerCooldownUntil = 0;
+
+    this.schedulePhaseEnd(this.phaseEndsAt);
+    this.broadcastState();
+  }
+
+  private transitionToRoundResults(
+    reason: "all_found" | "timeout" | "host_ended",
+    endedAt: number
+  ): void {
+    this.clearPhaseTimers();
+
+    const seekingDurationMs = this.settings.seekingDuration * 1000;
+    const startedAt = this.phaseStartedAt ?? endedAt;
+    const elapsedMs = clamp(endedAt - startedAt, 0, seekingDurationMs);
+
+    const scores: RoundScoreEntry[] = [];
+    let foundCount = 0;
+
+    for (const hiderId of this.activeHiderIds) {
+      const hider = this.players.get(hiderId);
+      const placement = this.placements.get(hiderId);
+      if (!hider || !placement) continue;
+
+      if (placement.found) {
+        foundCount += 1;
+      }
+
+      const survivedMs =
+        placement.found && placement.foundAt !== null
+          ? clamp(placement.foundAt - startedAt, 0, seekingDurationMs)
+          : seekingDurationMs;
+
+      const timePoints = Math.round(
+        (survivedMs / seekingDurationMs) *
+          GAME_CONSTANTS.SCORING.HIDER_MAX_TIME_POINTS
+      );
+      const survivalBonus = placement.found
+        ? 0
+        : GAME_CONSTANTS.SCORING.HIDER_SURVIVAL_BONUS;
+      const pointsEarned = timePoints + survivalBonus;
+
+      hider.score += pointsEarned;
+
+      scores.push({
+        playerId: hider.id,
+        playerName: hider.name,
+        propId: hider.propId,
+        role: "hider",
+        pointsEarned,
+        totalScore: hider.score,
+        survivedMs,
+        survivedFullRound: !placement.found,
+      });
+    }
+
+    const totalHiders = this.placements.size;
+    const survivedCount = Math.max(0, totalHiders - foundCount);
+    const allFound = totalHiders > 0 && survivedCount === 0;
+
+    const seeker = this.seekerId ? this.players.get(this.seekerId) : undefined;
+    if (seeker) {
+      const findPoints =
+        foundCount * GAME_CONSTANTS.SCORING.SEEKER_POINTS_PER_FIND;
+      const speedBonus = allFound
+        ? GAME_CONSTANTS.SCORING.SEEKER_ALL_FOUND_BASE_BONUS +
+          Math.round(
+            ((seekingDurationMs - elapsedMs) / seekingDurationMs) *
+              GAME_CONSTANTS.SCORING.SEEKER_ALL_FOUND_SPEED_BONUS_MAX
+          )
+        : 0;
+      const seekerPoints = findPoints + speedBonus;
+      seeker.score += seekerPoints;
+
+      scores.unshift({
+        playerId: seeker.id,
+        playerName: seeker.name,
+        propId: seeker.propId,
+        role: "seeker",
+        pointsEarned: seekerPoints,
+        totalScore: seeker.score,
+        findsCount: foundCount,
+        speedBonus,
+      });
+    }
+
+    const isMatchComplete =
+      this.settings.maxRounds > 0 &&
+      this.roundNumber >= this.settings.maxRounds;
+
+    this.roundResults = {
+      roundNumber: this.roundNumber,
+      seekerId: this.seekerId ?? "",
+      seekerName: seeker?.name ?? "Seeker",
+      totalHiders,
+      foundCount,
+      survivedCount,
+      allFound,
+      endedReason: reason,
+      scores,
+      isMatchComplete,
+    };
+
+    this.phase = "ROUND_RESULTS";
+    this.phaseStartedAt = endedAt;
+    this.phaseEndsAt = null;
+    this.seekerCooldownUntil = 0;
+
+    this.broadcastState();
+  }
+
+  private handlePhaseTimeout(
+    expectedRound: number,
+    expectedPhase: RoomPhase
+  ): void {
+    if (this.roundNumber !== expectedRound || this.phase !== expectedPhase) {
+      return;
+    }
+
+    if (expectedPhase === "HIDING") {
+      this.autoPlaceMissingHiders();
+      this.transitionToSeeking();
+    } else if (expectedPhase === "SEEKING") {
+      this.transitionToRoundResults("timeout", Date.now());
+    }
+  }
+
+  private autoPlaceMissingHiders(): void {
+    let anyAutoPlaced = false;
+
+    for (const hiderId of this.activeHiderIds) {
+      const hider = this.players.get(hiderId);
+      if (!hider) continue;
+
+      const existing = this.placements.get(hiderId);
+      if (existing) {
+        if (!existing.confirmed) {
+          existing.confirmed = true;
+        }
+        continue;
+      }
+
+      const { x, y } = this.generateSafeRandomCoordinate();
+      const rotation = Math.round((Math.random() - 0.5) * 60);
+
+      this.placements.set(hiderId, {
+        playerId: hiderId,
+        propId: hider.propId,
+        x,
+        y,
+        rotation,
+        confirmed: true,
+        found: false,
+        foundAt: null,
+        foundBy: null,
+      });
+      anyAutoPlaced = true;
+    }
+
+    if (anyAutoPlaced) {
+      this.broadcastEvent("AUTO_PLACED");
+    }
+  }
+
+  private generateSafeRandomCoordinate(): { x: number; y: number } {
+    const min = GAME_CONSTANTS.SAFE_MARGIN;
+    const span = 1 - min * 2;
+    const existingList = Array.from(this.placements.values());
+
+    let bestX = min + Math.random() * span;
+    let bestY = min + Math.random() * span;
+    let bestMinDist = -1;
+
+    for (let i = 0; i < 12; i++) {
+      const cx = min + Math.random() * span;
+      const cy = min + Math.random() * span;
+      if (existingList.length === 0) {
+        return { x: cx, y: cy };
+      }
+      let nearest = Infinity;
+      for (const p of existingList) {
+        const d = Math.hypot(
+          cx - p.x,
+          (cy - p.y) / this.settings.mapAspectRatio
+        );
+        if (d < nearest) nearest = d;
+      }
+      if (nearest > bestMinDist) {
+        bestMinDist = nearest;
+        bestX = cx;
+        bestY = cy;
+      }
+    }
+
+    return { x: bestX, y: bestY };
+  }
+
+  private pickNextSeeker(connected: InternalPlayer[]): InternalPlayer {
+    const sorted = [...connected].sort((a, b) => a.joinedAt - b.joinedAt);
+
+    if (this.settings.seekerMode === "random") {
+      const candidates =
+        sorted.length >= 2 && this.seekerId
+          ? sorted.filter((p) => p.id !== this.seekerId)
+          : sorted;
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      this.pastSeekerIds.add(picked.id);
+      return picked;
+    }
+
+    let pool = sorted.filter((p) => !this.pastSeekerIds.has(p.id));
+    if (pool.length === 0) {
+      this.pastSeekerIds.clear();
+      pool =
+        sorted.length >= 2 && this.seekerId
+          ? sorted.filter((p) => p.id !== this.seekerId)
+          : sorted;
+    }
+
+    const chosen = pool[0] ?? sorted[0];
+    this.pastSeekerIds.add(chosen.id);
+    return chosen;
+  }
+
+  private schedulePhaseEnd(endsAt: number): void {
+    const delayMs = Math.max(0, endsAt - Date.now());
+    const expectedRound = this.roundNumber;
+    const expectedPhase = this.phase;
+
+    this.phaseTimeout = setTimeout(() => {
+      this.handlePhaseTimeout(expectedRound, expectedPhase);
+    }, delayMs);
+
+    void this.room.storage.setAlarm(endsAt);
+  }
+
+  private clearPhaseTimers(): void {
+    if (this.phaseTimeout !== null) {
+      clearTimeout(this.phaseTimeout);
+      this.phaseTimeout = null;
+    }
+    void this.room.storage.deleteAlarm();
+  }
+
+  private scheduleHostTransfer(disconnectedHostId: string): void {
+    this.clearTimerMapEntry(this.hostTransferTimers, disconnectedHostId);
+    const timer = setTimeout(() => {
+      this.hostTransferTimers.delete(disconnectedHostId);
+      const host = this.players.get(disconnectedHostId);
+      if (this.hostId === disconnectedHostId && (!host || !host.connected)) {
+        this.transferHostNow(disconnectedHostId);
+        this.broadcastState();
+      }
+    }, HOST_TRANSFER_GRACE_MS);
+    this.hostTransferTimers.set(disconnectedHostId, timer);
+  }
+
+  private scheduleLobbyCleanup(playerId: string): void {
+    this.clearTimerMapEntry(this.lobbyCleanupTimers, playerId);
+    const timer = setTimeout(() => {
+      this.lobbyCleanupTimers.delete(playerId);
+      const player = this.players.get(playerId);
+      if (this.phase === "LOBBY" && player && !player.connected) {
+        this.players.delete(playerId);
+        this.broadcastState();
+      }
+    }, LOBBY_DISCONNECT_CLEANUP_MS);
+    this.lobbyCleanupTimers.set(playerId, timer);
+  }
+
+  private transferHostNow(previousHostId: string): void {
+    const nextHost = this.getConnectedPlayers()
+      .filter((p) => p.id !== previousHostId)
+      .sort((a, b) => a.joinedAt - b.joinedAt)[0];
+
+    if (nextHost) {
+      this.hostId = nextHost.id;
+      this.broadcastEvent("HOST_CHANGED", nextHost.name);
+    } else {
+      this.hostId = null;
+    }
+  }
+
+  private clearTimerMapEntry(
+    map: Map<string, ReturnType<typeof setTimeout>>,
+    key: string
+  ): void {
+    const existing = map.get(key);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      map.delete(key);
+    }
+  }
+
+  private getPlayerByConn(conn: Party.Connection): InternalPlayer | null {
+    const playerId = this.connToPlayer.get(conn.id);
+    if (!playerId) return null;
+    return this.players.get(playerId) ?? null;
+  }
+
+  private getConnectedPlayers(): InternalPlayer[] {
+    return Array.from(this.players.values()).filter((p) => p.connected);
+  }
+
+  private getRemainingHiddenCount(): number {
+    let remaining = 0;
+    for (const p of this.placements.values()) {
+      if (!p.found) remaining += 1;
+    }
+    return remaining;
+  }
+
+  private buildSnapshotForPlayer(viewerId: string): RoomStateSnapshot {
+    const now = Date.now();
+    const isActiveHider = this.activeHiderIds.has(viewerId);
+    const isSeeker = viewerId === this.seekerId;
+
+    // Anti-cheat filtering: never leak unfound coordinates to the seeker or late joiners.
+    let visiblePlacements: PropPlacement[] = [];
+    if (this.phase === "HIDING") {
+      if (isActiveHider && !isSeeker) {
+        visiblePlacements = Array.from(this.placements.values()).map((p) => ({
+          ...p,
+        }));
+      }
+    } else if (this.phase === "SEEKING") {
+      if (isActiveHider && !isSeeker) {
+        visiblePlacements = Array.from(this.placements.values()).map((p) => ({
+          ...p,
+        }));
+      } else {
+        visiblePlacements = Array.from(this.placements.values())
+          .filter((p) => p.found)
+          .map((p) => ({ ...p }));
+      }
+    } else if (this.phase === "ROUND_RESULTS") {
+      visiblePlacements = Array.from(this.placements.values()).map((p) => ({
+        ...p,
+      }));
+    }
+
+    const hiderIds = Array.from(this.activeHiderIds);
+    const hiderReadyCount = hiderIds.filter(
+      (id) => this.placements.get(id)?.confirmed === true
+    ).length;
+
+    const playersPublic: PlayerPublic[] = Array.from(this.players.values())
+      .sort((a, b) => a.joinedAt - b.joinedAt)
+      .map((p) => {
+        const placement = this.placements.get(p.id);
+        return {
+          id: p.id,
+          name: p.name,
+          propId: p.propId,
+          score: p.score,
+          connected: p.connected,
+          isHost: p.id === this.hostId,
+          isSeeker: p.id === this.seekerId,
+          isActiveHider: this.activeHiderIds.has(p.id),
+          hasConfirmed: placement?.confirmed ?? false,
+          found: placement?.found ?? false,
+          joinedAt: p.joinedAt,
+        };
+      });
+
+    return {
+      roomCode: this.room.id.toUpperCase(),
+      phase: this.phase,
+      roundNumber: this.roundNumber,
+      settings: { ...this.settings },
+      hostId: this.hostId,
+      seekerId: this.seekerId,
+      players: playersPublic,
+      placements: visiblePlacements,
+      hiderTotalCount: hiderIds.length,
+      hiderReadyCount,
+      hiddenRemainingCount: this.getRemainingHiddenCount(),
+      phaseStartedAt: this.phaseStartedAt,
+      phaseEndsAt: this.phaseEndsAt,
+      seekerCooldownUntil: this.seekerCooldownUntil,
+      roundResults: this.roundResults,
+      serverNow: now,
+    };
+  }
+
+  private broadcastState(): void {
+    for (const [playerId, conn] of this.playerToConn.entries()) {
+      const snapshot = this.buildSnapshotForPlayer(playerId);
+      this.sendToConnection(conn, { type: "ROOM_STATE", state: snapshot });
+    }
+  }
+
+  private broadcastEvent(code: SystemEventCode, actorName?: string): void {
+    this.broadcastMessage({ type: "SYSTEM_EVENT", code, actorName });
+  }
+
+  private broadcastMessage(msg: ServerMessage): void {
+    const serialized = JSON.stringify(msg);
+    for (const conn of this.playerToConn.values()) {
+      try {
+        conn.send(serialized);
+      } catch {
+        // Ignore stale closed sockets; onClose handles cleanup.
+      }
+    }
+  }
+
+  private sendToConnection(conn: Party.Connection, msg: ServerMessage): void {
+    try {
+      conn.send(JSON.stringify(msg));
+    } catch {
+      // Ignore closed socket errors.
+    }
   }
 }
 
