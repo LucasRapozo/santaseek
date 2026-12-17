@@ -11,9 +11,9 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
 - **Mapas Procedurais por Seed & Sósias Vetoriais (`mapSeed`):** **3 cenários `16:9` (`1920x1080`)** — *Vila Natalina Movimentada*, *Oficina do Papai Noel* e *Estação do Expresso Polar* — compostos em `<canvas>` offscreen a partir de 10 layouts estruturais por mapa, Y-Sorting 2.5D (com personagens sempre acima das estruturas do cenário), iluminação dinâmica (`lightPoints`) e densidade configurável no Lobby (**7, 9 ou 11 sósias SVG** por prop jogável — `84`, `108` ou `132` no total).
 - **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`), bloqueio de salas inexistentes, botão para copiar o código ou link de convite (`?room=NOEL42`), modo **Tela Cheia** durante a partida e zero dependência de login ou banco de dados.
 - **Servidor Autoritativo em Cloudflare Durable Objects (`partyserver`):** Estado isolado por sala com filtragem por jogador (bloqueio total na fase `HIDING` e anonimização dos props na fase `SEEKING`), detecção de acerto e cooldown de `1s` validados no servidor.
-- **Vidas do Caçador & Recuperação (`seekerLives`):** Configurável no Lobby (`1` a `5`, padrão `3`, ou `∞`). Cliques errados consomem `1` vida (encerrando a rodada ao chegar a `0`), enquanto cada **5 acertos** na rodada recuperam `+1` vida até o máximo configurado.
+- **Vidas do Caçador & Recuperação (`seekerLives`):** Configurável no Lobby (`1` a `5`, padrão `3`, ou `∞`). Cliques errados consomem `1` vida (encerrando a rodada ao chegar a `0`), enquanto cada **3 acertos** na rodada recuperam `+1` vida até o máximo configurado.
 - **Habilidades dos Escondidos & Reações Ao Vivo:**
-  - **Nevasca (`CAST_BLIZZARD`):** `1` uso por Hider por rodada (máximo `2` simultâneas na sala, `5s` de duração cobrindo `~8%` do mapa) com textura em múltiplas camadas rodopiantes obstruindo a visão do Caçador.
+  - **Nevasca (`CAST_BLIZZARD`):** `1` uso por Hider **ainda escondido** por rodada (máximo `2` simultâneas na sala, `5s` de duração cobrindo `~8%` do mapa) com textura em múltiplas camadas rodopiantes obstruindo a visão do Caçador.
   - **Provocação `"HO! HO! HO!"` (`TRIGGER_TAUNT`):** Exclusiva para escondidos ainda não achados (cooldown `5s`), dispara risada do Papai Noel e animação `"HO!"` empilhada saindo de um ponto sorteado no servidor dentro de `8%` de raio (sem vazar a posição exata), rendendo `+25 pts` uma vez por rodada se sobreviver.
   - **Reações Ao Vivo:** Barra rápida de emojis (`😂`, `😱`, `🥶`, `👀`, `🎄`, `🔥`) com rate-limit de `1.5s` flutuando na tela para todos.
 - **Apagão de Natal (`blackoutSeconds`):** Nos últimos `N` segundos da fase `SEEKING` (padrão `15s`, customizável até `60s` ou `0` para desativar), o mapa escurece com lanterna suave e pontos de luz cintilantes calculados dinamicamente para os objetos daquela rodada.
@@ -152,7 +152,7 @@ O player de música em [`src/utils/music.ts`](src/utils/music.ts) carrega as fai
 - `public/audio/deck-the-halls-upbeat.mp3`
 - `public/audio/wish-background-musicbox.mp3`
 
-Para usar outras faixas natalinas, basta substituir os arquivos `.mp3` mantendo os mesmos nomes (ou ajustar os caminhos e títulos em `MUSIC_TRACKS` dentro de [`src/utils/music.ts`](src/utils/music.ts)). Caso um `.mp3` falhe ao carregar, o sintetizador Web Audio API entra automaticamente como fallback.
+Para usar outras faixas natalinas, basta substituir os arquivos `.mp3` mantendo os mesmos nomes (ou ajustar os caminhos e títulos em `MUSIC_TRACKS` dentro de [`src/utils/music.ts`](src/utils/music.ts)). Caso um `.mp3` falhe ao carregar, o sintetizador Web Audio API entra automaticamente como fallback. O mesmo vale para efeitos sonoros opcionais em `public/audio/sfx/` (`seek-hit.mp3`, `life-lost.mp3`, `life-gain.mp3`, `ho-ho-ho.mp3`, `blizzard-wind.mp3` e `scene-switch.mp3`), todos com fallback nativo em [`src/utils/sound.ts`](src/utils/sound.ts).
 
 ### 3. Adicionando Novos Props (Opcional)
 

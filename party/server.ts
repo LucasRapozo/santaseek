@@ -171,6 +171,12 @@ export class SantaSeekServer extends Server<Env> {
       case "UPDATE_PROFILE":
         this.handleUpdateProfile(sender, parsed.name, parsed.propId);
         break;
+      case "UPDATE_NAME":
+        this.handleUpdateName(sender, parsed.name);
+        break;
+      case "SELECT_PROP":
+        this.handleSelectProp(sender, parsed.propId);
+        break;
       case "UPDATE_SETTINGS":
         this.handleUpdateSettings(sender, parsed.settings);
         break;
@@ -345,6 +351,18 @@ export class SantaSeekServer extends Server<Env> {
     this.broadcastState();
   }
 
+  private syncRoundResultsName(playerId: string, nextName: string): void {
+    if (this.phase !== "ROUND_RESULTS" || !this.roundResults) return;
+    if (this.roundResults.seekerId === playerId) {
+      this.roundResults.seekerName = nextName;
+    }
+    for (const entry of this.roundResults.scores) {
+      if (entry.playerId === playerId) {
+        entry.playerName = nextName;
+      }
+    }
+  }
+
   private handleUpdateProfile(
     conn: Connection,
     name?: string,
@@ -353,22 +371,71 @@ export class SantaSeekServer extends Server<Env> {
     const player = this.getPlayerByConn(conn);
     if (!player) return;
 
-    if (this.phase !== "LOBBY") {
+    if (this.phase !== "LOBBY" && this.phase !== "ROUND_RESULTS") {
       this.sendToConnection(conn, {
         type: "ERROR",
         code: "INVALID_PHASE",
-        message: "Profile can only be updated in the lobby.",
+        message: "Profile can only be updated in the lobby or between rounds.",
       });
       return;
     }
 
     if (name !== undefined) {
       player.name = sanitizeName(name, player.name);
+      this.syncRoundResultsName(player.id, player.name);
     }
     if (propId !== undefined) {
       player.propId = sanitizePropId(propId);
     }
 
+    this.broadcastState();
+  }
+
+  private handleUpdateName(conn: Connection, rawName: string): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player) return;
+
+    if (this.phase !== "LOBBY" && this.phase !== "ROUND_RESULTS") {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "INVALID_PHASE",
+        message: "Nickname can only be changed in the lobby or between rounds.",
+      });
+      return;
+    }
+
+    const trimmed = (rawName ?? "").trim().replace(/\s+/g, " ");
+    if (trimmed.length < 1 || trimmed.length > GAME_CONSTANTS.MAX_NAME_LENGTH) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "INVALID_NAME",
+        message: "Nickname must be between 1 and 20 characters.",
+      });
+      return;
+    }
+
+    player.name = trimmed;
+    this.syncRoundResultsName(player.id, trimmed);
+    this.broadcastState();
+  }
+
+  private handleSelectProp(conn: Connection, rawPropId: string): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player) return;
+
+    if (this.phase !== "LOBBY" && this.phase !== "ROUND_RESULTS") {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "INVALID_PHASE",
+        message: "Prop can only be changed in the lobby or between rounds.",
+      });
+      return;
+    }
+
+    const cleaned = (rawPropId ?? "").trim();
+    if (!cleaned) return;
+
+    player.propId = cleaned;
     this.broadcastState();
   }
 
@@ -749,6 +816,17 @@ export class SantaSeekServer extends Server<Env> {
 
     const player = this.getPlayerByConn(conn);
     if (!player || !this.activeHiderIds.has(player.id)) return;
+
+    const placement = this.placements.get(player.id);
+    if (!placement || placement.found) {
+      this.sendToConnection(conn, {
+        type: "ERROR",
+        code: "BLIZZARD_FOUND",
+        message: "Found players cannot cast Blizzard.",
+      });
+      return;
+    }
+
     if (this.blizzardUsedIds.has(player.id)) {
       this.sendToConnection(conn, {
         type: "ERROR",

@@ -3,21 +3,27 @@ import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Check,
   Crown,
   Medal,
+  Pencil,
+  Repeat,
   RotateCcw,
   Sparkles,
   Trophy,
+  X,
 } from "lucide-react";
 import { GAME_CONSTANTS, type RoomStateSnapshot } from "../../shared/types";
 import { getMapById } from "../data/maps";
-import { getPropById } from "../data/props";
+import { PROPS, getPropById } from "../data/props";
 import { useI18n } from "../i18n/I18nContext";
 import { InteractiveMap, type RenderPlacement } from "./InteractiveMap";
 
 interface RoundResultsPhaseProps {
   roomState: RoomStateSnapshot;
   playerId: string;
+  onUpdateName: (name: string) => void;
+  onSelectProp: (propId: string) => void;
   onNextRound: () => void;
   onResetMatch: () => void;
   onBackToLobby: () => void;
@@ -26,6 +32,8 @@ interface RoundResultsPhaseProps {
 export function RoundResultsPhase({
   roomState,
   playerId,
+  onUpdateName,
+  onSelectProp,
   onNextRound,
   onResetMatch,
   onBackToLobby,
@@ -33,6 +41,10 @@ export function RoundResultsPhase({
   const { locale, t } = useI18n();
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"round" | "standings">("round");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [propPickerOpen, setPropPickerOpen] = useState(false);
 
   const map = useMemo(
     () => getMapById(roomState.settings.mapId),
@@ -69,6 +81,32 @@ export function RoundResultsPhase({
   }, [roomState.players]);
 
   const champion = sortedStandings[0];
+  const myProp = getPropById(me?.propId ?? GAME_CONSTANTS.DEFAULT_PROP_ID);
+
+  const startNameEdit = () => {
+    setNameDraft(me?.name ?? "");
+    setNameError(null);
+    setEditingName(true);
+  };
+
+  const cancelNameEdit = () => {
+    setEditingName(false);
+    setNameError(null);
+  };
+
+  const commitNameEdit = () => {
+    const trimmed = nameDraft.trim().replace(/\s+/g, " ");
+    if (
+      trimmed.length < 1 ||
+      trimmed.length > GAME_CONSTANTS.MAX_NAME_LENGTH
+    ) {
+      setNameError(t("profile.nameInvalid"));
+      return;
+    }
+    onUpdateName(trimmed);
+    setEditingName(false);
+    setNameError(null);
+  };
 
   if (!results) return null;
 
@@ -268,13 +306,17 @@ export function RoundResultsPhase({
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                               entry.role === "seeker"
-                                ? "bg-crimson-500/25 text-crimson-200"
-                                : "bg-emerald-500/20 text-emerald-200"
+                                ? "border border-sky-400/40 bg-sky-500/15 text-sky-200"
+                                : entry.survivedFullRound
+                                  ? "border border-gold-400/45 bg-gold-400/15 text-gold-300"
+                                  : "border border-red-500/40 bg-red-500/15 text-red-300"
                             }`}
                           >
                             {entry.role === "seeker"
                               ? t("results.roleSeeker")
-                              : t("results.roleHider")}
+                              : entry.survivedFullRound
+                                ? t("results.statusSurvived")
+                                : t("results.statusFound")}
                           </span>
                         </div>
                         <p className="truncate text-[11px] text-snow-50/60">
@@ -345,6 +387,147 @@ export function RoundResultsPhase({
               })}
             </div>
           </section>
+
+          {/* Between-Round Profile: Nickname Edit & Prop Swap */}
+          {me && (
+            <section className="rounded-2xl border border-snow-50/12 bg-pine-900/95 p-3.5 shadow-xl md:bg-pine-900/90 md:backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gold-400/35 bg-pine-950 p-1">
+                    <img
+                      src={myProp.imageUrl}
+                      alt={myProp.name[locale]}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-semibold tracking-wide text-snow-50/55 uppercase">
+                      {t("results.yourNextRound")}
+                    </span>
+                    {editingName ? (
+                      <div>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            commitNameEdit();
+                          }}
+                          className="mt-0.5 flex items-center gap-1"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            maxLength={GAME_CONSTANTS.MAX_NAME_LENGTH}
+                            value={nameDraft}
+                            onChange={(e) => {
+                              setNameDraft(e.target.value);
+                              if (nameError) setNameError(null);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") {
+                                e.preventDefault();
+                                cancelNameEdit();
+                              }
+                            }}
+                            aria-label={t("home.nicknameLabel")}
+                            className="min-w-0 flex-1 rounded-lg border border-gold-400/60 bg-pine-950 px-2 py-1 text-xs font-semibold text-snow-50 outline-none focus:border-gold-400"
+                          />
+                          <button
+                            type="submit"
+                            title={t("profile.saveName")}
+                            aria-label={t("profile.saveName")}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-400/45 bg-emerald-500/20 text-emerald-300 transition hover:bg-emerald-500/35"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelNameEdit}
+                            title={t("profile.cancelEdit")}
+                            aria-label={t("profile.cancelEdit")}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-snow-50/15 bg-pine-900 text-snow-50/75 transition hover:border-crimson-400/50 hover:text-crimson-200"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                        {nameError && (
+                          <p className="mt-1 text-[10px] font-medium text-crimson-300">
+                            {nameError}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-bold text-snow-50">
+                          {me.name}
+                        </span>
+                        <span className="hidden text-[11px] text-snow-50/55 sm:inline">
+                          • {myProp.name[locale]}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={startNameEdit}
+                          title={t("profile.editName")}
+                          aria-label={t("profile.editName")}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-snow-50/10 bg-pine-950/90 text-gold-300/85 transition hover:border-gold-400/50 hover:text-gold-300"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {!results.isMatchComplete && (
+                  <button
+                    type="button"
+                    onClick={() => setPropPickerOpen((v) => !v)}
+                    className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-bold transition-none md:transition-colors ${
+                      propPickerOpen
+                        ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                        : "border-snow-50/15 bg-pine-950/85 text-gold-300 hover:border-gold-400/50"
+                    }`}
+                  >
+                    <Repeat className="h-3.5 w-3.5" />
+                    <span>
+                      {propPickerOpen
+                        ? t("results.hidePropPicker")
+                        : t("results.changeProp")}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {propPickerOpen && !results.isMatchComplete && (
+                <div className="mt-3 grid grid-cols-4 gap-2 border-t border-snow-50/10 pt-3 sm:grid-cols-6">
+                  {PROPS.map((p) => {
+                    const selected = p.id === me.propId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        title={p.name[locale]}
+                        onClick={() => {
+                          onSelectProp(p.id);
+                          setPropPickerOpen(false);
+                        }}
+                        className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 transition-none md:transition-colors ${
+                          selected
+                            ? "border-gold-400 bg-[#2f2b18] md:shadow-md md:shadow-gold-400/10"
+                            : "border-snow-50/10 bg-pine-950/85 hover:border-snow-50/30 hover:bg-pine-800/70"
+                        }`}
+                      >
+                        <img
+                          src={p.imageUrl}
+                          alt={p.name[locale]}
+                          className="h-8 w-8 object-contain"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Host Controls */}
           <section className="rounded-2xl border border-snow-50/12 bg-pine-900/95 p-4 shadow-xl md:bg-pine-900/90 md:backdrop-blur-md">

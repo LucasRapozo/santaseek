@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   EyeOff,
+  HelpCircle,
   PlusCircle,
   Search,
   Sparkles,
@@ -26,6 +27,7 @@ interface HomeScreenProps {
   onClearExternalError?: () => void;
   onChangeProfile: (name: string, propId: string) => void;
   onEnterRoom: (code: string, intent: JoinIntent) => void;
+  onOpenHowToPlay: () => void;
 }
 
 export function HomeScreen({
@@ -36,6 +38,7 @@ export function HomeScreen({
   onClearExternalError,
   onChangeProfile,
   onEnterRoom,
+  onOpenHowToPlay,
 }: HomeScreenProps) {
   const { locale, t } = useI18n();
   const [joinCode, setJoinCode] = useState(initialInviteCode ?? "");
@@ -104,9 +107,20 @@ export function HomeScreen({
         <div className="pointer-events-none absolute -bottom-24 -left-20 hidden h-60 w-60 rounded-full bg-gold-400/10 blur-3xl md:block" />
 
         <div className="relative flex flex-col gap-5">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-1 text-xs font-semibold text-gold-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>{t("home.badge")}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-1 text-xs font-semibold text-gold-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{t("home.badge")}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenHowToPlay}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold-400/35 bg-pine-950/75 px-3.5 py-1 text-xs font-bold text-gold-300 transition hover:border-gold-400 hover:bg-pine-800 hover:text-snow-50"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>{t("howToPlay.btn")}</span>
+            </button>
           </div>
 
           <div className="max-w-2xl">

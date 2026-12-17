@@ -11,6 +11,7 @@ import { FloatingReactions } from "./components/FloatingReactions";
 import { Header } from "./components/Header";
 import { HidingPhase } from "./components/HidingPhase";
 import { HomeScreen } from "./components/HomeScreen";
+import { HowToPlayModal } from "./components/HowToPlayModal";
 import { LobbyScreen } from "./components/LobbyScreen";
 import { RoundResultsPhase } from "./components/RoundResultsPhase";
 import { SeekingPhase } from "./components/SeekingPhase";
@@ -65,6 +66,7 @@ function SantaSeekApp() {
   const [propId, setPropId] = useState<string>(loadStoredPropId);
   const [isMuted, setIsMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [snowEnabled, setSnowEnabled] = useState<boolean>(loadStoredSnow);
+  const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const prevPhaseRef = useRef<RoomPhase | null>(null);
   const playerIdRef = useRef<string>("");
@@ -96,6 +98,8 @@ function SantaSeekApp() {
             "hit"
           );
         }
+      } else if (msg.lifeLost) {
+        soundEngine.playLifeLost(msg.seekerId !== playerIdRef.current);
       } else {
         soundEngine.playMiss(msg.seekerId !== playerIdRef.current);
       }
@@ -125,7 +129,7 @@ function SantaSeekApp() {
           if (actorName) pushToast(t("toast.seekerDisconnected", { name: actorName }), "warning");
           break;
         case "LIFE_RECOVERED":
-          soundEngine.playLifeRecovered();
+          window.setTimeout(() => soundEngine.playLifeRecovered(), 220);
           if (actorName) pushToast(t("toast.lifeRecovered", { name: actorName }), "success");
           break;
         case "OUT_OF_LIVES":
@@ -234,16 +238,44 @@ function SantaSeekApp() {
     setRoomCodeInUrl(roomCode);
   }, [roomCode]);
 
-  const handleChangeProfile = (nextName: string, nextPropId: string) => {
-    setPlayerName(nextName);
-    setPropId(nextPropId);
-    try {
-      localStorage.setItem(NAME_STORAGE_KEY, nextName);
-      localStorage.setItem(PROP_STORAGE_KEY, nextPropId);
-    } catch {
-      // Ignore storage failures.
-    }
-  };
+  const handleChangeProfile = useCallback(
+    (nextName: string, nextPropId: string) => {
+      setPlayerName(nextName);
+      setPropId(nextPropId);
+      try {
+        localStorage.setItem(NAME_STORAGE_KEY, nextName);
+        localStorage.setItem(PROP_STORAGE_KEY, nextPropId);
+      } catch {
+        // Ignore storage failures.
+      }
+    },
+    []
+  );
+
+  const handleUpdateNameInRoom = useCallback(
+    (rawName: string) => {
+      const trimmed = rawName.trim().replace(/\s+/g, " ");
+      if (
+        trimmed.length < 1 ||
+        trimmed.length > GAME_CONSTANTS.MAX_NAME_LENGTH
+      ) {
+        return;
+      }
+      handleChangeProfile(trimmed, propId);
+      actions.updateName(trimmed);
+    },
+    [actions, handleChangeProfile, propId]
+  );
+
+  const handleSelectPropInRoom = useCallback(
+    (nextPropId: string) => {
+      const cleaned = nextPropId.trim();
+      if (!cleaned) return;
+      handleChangeProfile(playerName, cleaned);
+      actions.selectProp(cleaned);
+    },
+    [actions, handleChangeProfile, playerName]
+  );
 
   const handleEnterRoom = (code: string, intent: JoinIntent) => {
     setHomeError(null);
@@ -282,6 +314,7 @@ function SantaSeekApp() {
         onToggleMute={() => setIsMuted(soundEngine.toggleMute())}
         snowEnabled={snowEnabled}
         onToggleSnow={handleToggleSnow}
+        onOpenHowToPlay={() => setHowToPlayOpen(true)}
         onLeaveRoom={handleLeaveRoom}
       />
 
@@ -291,6 +324,10 @@ function SantaSeekApp() {
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <FloatingReactions reactions={recentReactions} />
+      <HowToPlayModal
+        isOpen={howToPlayOpen}
+        onClose={() => setHowToPlayOpen(false)}
+      />
 
       <div className="relative flex w-full min-w-0 flex-1 flex-col">
         {!roomCode ? (
@@ -302,6 +339,7 @@ function SantaSeekApp() {
             onClearExternalError={() => setHomeError(null)}
             onChangeProfile={handleChangeProfile}
             onEnterRoom={handleEnterRoom}
+            onOpenHowToPlay={() => setHowToPlayOpen(true)}
           />
         ) : !roomState ? (
           <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
@@ -367,6 +405,7 @@ function SantaSeekApp() {
               }
               actions.updateProfile(patch);
             }}
+            onUpdateName={handleUpdateNameInRoom}
             onUpdateSettings={actions.updateSettings}
             onStartGame={actions.startGame}
           />
@@ -397,6 +436,8 @@ function SantaSeekApp() {
           <RoundResultsPhase
             roomState={roomState}
             playerId={playerId}
+            onUpdateName={handleUpdateNameInRoom}
+            onSelectProp={handleSelectPropInRoom}
             onNextRound={actions.nextRound}
             onResetMatch={actions.resetMatch}
             onBackToLobby={actions.backToLobby}

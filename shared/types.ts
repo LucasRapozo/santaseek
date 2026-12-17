@@ -17,7 +17,7 @@ export const GAME_CONSTANTS = {
   DEFAULT_SEEKER_LIVES: 3,
   MIN_SEEKER_LIVES: 1,
   MAX_SEEKER_LIVES: 5,
-  FINDS_PER_LIFE_RECOVERY: 5,
+  FINDS_PER_LIFE_RECOVERY: 3,
   DEFAULT_BLACKOUT_SECONDS: 15,
   MAX_BLACKOUT_SECONDS: 60,
   BLIZZARD_DURATION_MS: 5000,
@@ -160,6 +160,8 @@ export type ClientMessage =
       intent: JoinIntent;
     }
   | { type: "UPDATE_PROFILE"; name?: string; propId?: string }
+  | { type: "UPDATE_NAME"; name: string }
+  | { type: "SELECT_PROP"; propId: string }
   | { type: "UPDATE_SETTINGS"; settings: Partial<RoomSettings> }
   | { type: "START_GAME" }
   | { type: "SET_PLACEMENT"; x: number; y: number; rotation: number }

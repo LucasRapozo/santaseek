@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Globe,
+  HelpCircle,
   Link2,
   LogOut,
   Snowflake,
@@ -20,6 +21,7 @@ interface HeaderProps {
   onToggleMute: () => void;
   snowEnabled: boolean;
   onToggleSnow: () => void;
+  onOpenHowToPlay: () => void;
   onLeaveRoom: () => void;
 }
 
@@ -29,6 +31,7 @@ export function Header({
   onToggleMute,
   snowEnabled,
   onToggleSnow,
+  onOpenHowToPlay,
   onLeaveRoom,
 }: HeaderProps) {
   const { locale, setLocale, t } = useI18n();
@@ -115,6 +118,16 @@ export function Header({
               </button>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenHowToPlay}
+            title={t("header.howToPlay")}
+            aria-label={t("header.howToPlay")}
+            className="flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-snow-50/15 bg-pine-900/70 p-1.5 text-gold-300 transition hover:border-gold-400/45 hover:text-snow-50 sm:min-h-9 sm:min-w-9"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
 
           <MusicPopover />
 

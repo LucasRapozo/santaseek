@@ -122,10 +122,10 @@ export function SeekingPhase({
   }, [myTauntCooldownUntil, reactionCooldownUntil, clockOffset]);
 
   useEffect(() => {
-    if (me?.blizzardUsed) {
+    if (me?.blizzardUsed || me?.found) {
       setIsTargetingBlizzard(false);
     }
-  }, [me?.blizzardUsed]);
+  }, [me?.blizzardUsed, me?.found]);
 
   const isOnCooldown = isSeeker && cooldownRemainingMs > 0;
   const isBlackoutActive =
@@ -200,7 +200,12 @@ export function SeekingPhase({
       onSeekClick(x, y);
       return;
     }
-    if (isActiveHider && isTargetingBlizzard && !me?.blizzardUsed) {
+    if (
+      isActiveHider &&
+      !me?.found &&
+      isTargetingBlizzard &&
+      !me?.blizzardUsed
+    ) {
       setIsTargetingBlizzard(false);
       onCastBlizzard(x, y);
     }
@@ -217,10 +222,14 @@ export function SeekingPhase({
   const livesMax = roomState.seekerLivesMax;
   const livesRemaining = roomState.seekerLivesRemaining;
 
+  const isFoundHider = Boolean(me?.found);
   const blizzardsAtCap =
     roomState.activeBlizzards.length >= GAME_CONSTANTS.MAX_ACTIVE_BLIZZARDS;
   const canUseBlizzard =
-    isActiveHider && !(me?.blizzardUsed ?? false) && !blizzardsAtCap;
+    isActiveHider &&
+    !isFoundHider &&
+    !(me?.blizzardUsed ?? false) &&
+    !blizzardsAtCap;
 
   const tauntRemainingSec = Math.max(
     0,
@@ -345,12 +354,19 @@ export function SeekingPhase({
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                disabled={!canUseBlizzard && !isTargetingBlizzard}
+                disabled={
+                  !canUseBlizzard && (!isTargetingBlizzard || isFoundHider)
+                }
+                title={
+                  isFoundHider && !me?.blizzardUsed
+                    ? t("seeking.blizzardFoundHint")
+                    : undefined
+                }
                 onClick={() => setIsTargetingBlizzard((v) => !v)}
                 className={`inline-flex min-h-9 items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold transition ${
-                  isTargetingBlizzard
+                  isTargetingBlizzard && !isFoundHider
                     ? "border-sky-300 bg-sky-500/30 text-sky-100"
-                    : me?.blizzardUsed
+                    : me?.blizzardUsed || isFoundHider
                       ? "border-snow-50/10 bg-pine-900/60 text-snow-50/40"
                       : blizzardsAtCap
                         ? "border-amber-400/35 bg-amber-500/10 text-amber-200/80"
@@ -359,13 +375,15 @@ export function SeekingPhase({
               >
                 <Snowflake className="h-3.5 w-3.5" />
                 <span>
-                  {isTargetingBlizzard
+                  {isTargetingBlizzard && !isFoundHider
                     ? t("seeking.blizzardCancel")
                     : me?.blizzardUsed
                       ? t("seeking.blizzardUsed")
-                      : blizzardsAtCap
-                        ? t("seeking.blizzardWaitSlot")
-                        : t("seeking.blizzardBtn")}
+                      : isFoundHider
+                        ? t("seeking.blizzardLockedFound")
+                        : blizzardsAtCap
+                          ? t("seeking.blizzardWaitSlot")
+                          : t("seeking.blizzardBtn")}
                 </span>
               </button>
 
@@ -689,12 +707,19 @@ export function SeekingPhase({
               <>
                 <button
                   type="button"
-                  disabled={!canUseBlizzard && !isTargetingBlizzard}
+                  disabled={
+                    !canUseBlizzard && (!isTargetingBlizzard || isFoundHider)
+                  }
+                  title={
+                    isFoundHider && !me?.blizzardUsed
+                      ? t("seeking.blizzardFoundHint")
+                      : undefined
+                  }
                   onClick={() => setIsTargetingBlizzard((v) => !v)}
                   className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:min-h-9 sm:px-3 ${
-                    isTargetingBlizzard
+                    isTargetingBlizzard && !isFoundHider
                       ? "border-sky-300 bg-sky-500/30 text-sky-100"
-                      : me?.blizzardUsed
+                      : me?.blizzardUsed || isFoundHider
                         ? "border-snow-50/10 bg-pine-950/40 text-snow-50/40"
                         : blizzardsAtCap
                           ? "border-amber-400/35 bg-amber-500/10 text-amber-200/80"
@@ -703,13 +728,15 @@ export function SeekingPhase({
                 >
                   <Snowflake className="h-3.5 w-3.5" />
                   <span>
-                    {isTargetingBlizzard
+                    {isTargetingBlizzard && !isFoundHider
                       ? t("seeking.blizzardCancel")
                       : me?.blizzardUsed
                         ? t("seeking.blizzardUsed")
-                        : blizzardsAtCap
-                          ? t("seeking.blizzardWaitSlot")
-                          : t("seeking.blizzardBtn")}
+                        : isFoundHider
+                          ? t("seeking.blizzardLockedFound")
+                          : blizzardsAtCap
+                            ? t("seeking.blizzardWaitSlot")
+                            : t("seeking.blizzardBtn")}
                   </span>
                 </button>
 

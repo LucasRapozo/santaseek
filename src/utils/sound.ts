@@ -4,6 +4,9 @@ const SFX_PATHS = {
   HO_HO_HO: "/audio/sfx/ho-ho-ho.mp3",
   BLIZZARD_WIND: "/audio/sfx/blizzard-wind.mp3",
   SCENE_SWITCH: "/audio/sfx/scene-switch.mp3",
+  SEEK_HIT: "/audio/sfx/seek-hit.mp3",
+  LIFE_LOST: "/audio/sfx/life-lost.mp3",
+  LIFE_GAIN: "/audio/sfx/life-gain.mp3",
 } as const;
 
 class SoundEngine {
@@ -190,14 +193,30 @@ class SoundEngine {
   }
 
   playHit(): void {
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, idx) => {
-      this.playTone(freq, freq, 0.18, "triangle", 0.12, idx * 0.055);
+    this.playSfxFileWithFallback(SFX_PATHS.SEEK_HIT, 0.65, () => {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        this.playTone(freq, freq, 0.18, "triangle", 0.12, idx * 0.055);
+      });
+      this.playTone(1318.5, 1318.5, 0.22, "sine", 0.08, 0.16);
+      this.playTone(1567.98, 1567.98, 0.24, "sine", 0.075, 0.21);
     });
   }
 
   playMiss(subtle = false): void {
     this.playTone(190, 115, 0.14, "triangle", subtle ? 0.045 : 0.11);
+  }
+
+  playLifeLost(subtle = false): void {
+    this.playSfxFileWithFallback(
+      SFX_PATHS.LIFE_LOST,
+      subtle ? 0.32 : 0.65,
+      () => {
+        const gainScale = subtle ? 0.45 : 1;
+        this.playTone(260, 92, 0.19, "sawtooth", 0.095 * gainScale, 0);
+        this.playTone(125, 48, 0.21, "triangle", 0.14 * gainScale, 0.015);
+      }
+    );
   }
 
   playTick(): void {
@@ -258,9 +277,12 @@ class SoundEngine {
   }
 
   playLifeRecovered(): void {
-    const notes = [440, 554.37, 659.25, 880];
-    notes.forEach((freq, idx) => {
-      this.playTone(freq, freq, 0.15, "sine", 0.1, idx * 0.05);
+    this.playSfxFileWithFallback(SFX_PATHS.LIFE_GAIN, 0.7, () => {
+      const fanfare = [659.25, 783.99, 1318.5, 1046.5, 1174.66, 1567.98];
+      fanfare.forEach((freq, idx) => {
+        this.playTone(freq, freq, 0.11, "triangle", 0.1, idx * 0.055);
+        this.playTone(freq, freq, 0.11, "sine", 0.055, idx * 0.055);
+      });
     });
   }
 

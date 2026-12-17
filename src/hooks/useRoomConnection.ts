@@ -319,6 +319,8 @@ export function useRoomConnection({
     () => ({
       updateProfile: (patch: { name?: string; propId?: string }) =>
         send({ type: "UPDATE_PROFILE", ...patch }),
+      updateName: (name: string) => send({ type: "UPDATE_NAME", name }),
+      selectProp: (propId: string) => send({ type: "SELECT_PROP", propId }),
       updateSettings: (settings: Partial<RoomSettings>) =>
         send({ type: "UPDATE_SETTINGS", settings }),
       startGame: () => send({ type: "START_GAME" }),

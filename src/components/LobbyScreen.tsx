@@ -8,12 +8,14 @@ import {
   Map as MapIcon,
   Minus,
   Moon,
+  Pencil,
   Play,
   Plus,
   Shuffle,
   Sparkles,
   Users,
   WifiOff,
+  X,
 } from "lucide-react";
 import {
   GAME_CONSTANTS,
@@ -32,6 +34,7 @@ interface LobbyScreenProps {
   roomState: RoomStateSnapshot;
   playerId: string;
   onUpdateProfile: (patch: { name?: string; propId?: string }) => void;
+  onUpdateName: (name: string) => void;
   onUpdateSettings: (settings: Partial<RoomSettings>) => void;
   onStartGame: () => void;
 }
@@ -47,11 +50,15 @@ export function LobbyScreen({
   roomState,
   playerId,
   onUpdateProfile,
+  onUpdateName,
   onUpdateSettings,
   onStartGame,
 }: LobbyScreenProps) {
   const { locale, t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
   const mapPreviews = useLobbyMapPreviews(MAPS);
 
   const me = roomState.players.find((p) => p.id === playerId);
@@ -120,6 +127,31 @@ export function LobbyScreen({
     } catch {
       // Ignore clipboard failures.
     }
+  };
+
+  const startNameEdit = () => {
+    setNameDraft(me?.name ?? "");
+    setNameError(null);
+    setEditingName(true);
+  };
+
+  const cancelNameEdit = () => {
+    setEditingName(false);
+    setNameError(null);
+  };
+
+  const commitNameEdit = () => {
+    const trimmed = nameDraft.trim().replace(/\s+/g, " ");
+    if (
+      trimmed.length < 1 ||
+      trimmed.length > GAME_CONSTANTS.MAX_NAME_LENGTH
+    ) {
+      setNameError(t("profile.nameInvalid"));
+      return;
+    }
+    onUpdateName(trimmed);
+    setEditingName(false);
+    setNameError(null);
   };
 
   return (
@@ -234,34 +266,100 @@ export function LobbyScreen({
                         : "border-snow-50/10 bg-pine-950/85"
                     } ${!player.connected ? "opacity-55" : ""}`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <img
                         src={prop.imageUrl}
                         alt={prop.name[locale]}
                         className="h-8 w-8 shrink-0 object-contain"
                       />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-snow-50">
-                            {player.name}
-                          </span>
-                          {player.isHost && (
-                            <span
-                              title={t("lobby.host")}
-                              className="inline-flex items-center gap-0.5 rounded bg-gold-400/20 px-1.5 py-0.5 text-[10px] font-bold text-gold-300"
+                      <div className="min-w-0 flex-1">
+                        {isSelf && editingName ? (
+                          <div>
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                commitNameEdit();
+                              }}
+                              className="flex items-center gap-1"
                             >
-                              <Crown className="h-3 w-3" />
+                              <input
+                                type="text"
+                                autoFocus
+                                maxLength={GAME_CONSTANTS.MAX_NAME_LENGTH}
+                                value={nameDraft}
+                                onChange={(e) => {
+                                  setNameDraft(e.target.value);
+                                  if (nameError) setNameError(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    cancelNameEdit();
+                                  }
+                                }}
+                                aria-label={t("home.nicknameLabel")}
+                                className="min-w-0 flex-1 rounded-lg border border-gold-400/60 bg-pine-950 px-2 py-1 text-xs font-semibold text-snow-50 outline-none focus:border-gold-400"
+                              />
+                              <button
+                                type="submit"
+                                title={t("profile.saveName")}
+                                aria-label={t("profile.saveName")}
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-400/45 bg-emerald-500/20 text-emerald-300 transition hover:bg-emerald-500/35"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelNameEdit}
+                                title={t("profile.cancelEdit")}
+                                aria-label={t("profile.cancelEdit")}
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-snow-50/15 bg-pine-900 text-snow-50/75 transition hover:border-crimson-400/50 hover:text-crimson-200"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </form>
+                            {nameError && (
+                              <p className="mt-1 text-[10px] font-medium text-crimson-300">
+                                {nameError}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-sm font-semibold text-snow-50">
+                                {player.name}
+                              </span>
+                              {player.isHost && (
+                                <span
+                                  title={t("lobby.host")}
+                                  className="inline-flex items-center gap-0.5 rounded bg-gold-400/20 px-1.5 py-0.5 text-[10px] font-bold text-gold-300"
+                                >
+                                  <Crown className="h-3 w-3" />
+                                </span>
+                              )}
+                              {isSelf && (
+                                <>
+                                  <span className="rounded bg-snow-50/10 px-1.5 py-0.5 text-[10px] font-semibold text-snow-50/75">
+                                    {t("lobby.you")}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={startNameEdit}
+                                    title={t("profile.editName")}
+                                    aria-label={t("profile.editName")}
+                                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-snow-50/10 bg-pine-900/90 text-gold-300/85 transition hover:border-gold-400/50 hover:text-gold-300"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-snow-50/55">
+                              {prop.name[locale]}
                             </span>
-                          )}
-                          {isSelf && (
-                            <span className="rounded bg-snow-50/10 px-1.5 py-0.5 text-[10px] font-semibold text-snow-50/75">
-                              {t("lobby.you")}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-snow-50/55">
-                          {prop.name[locale]}
-                        </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -348,6 +446,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
 
               {/* Hiding Duration */}
@@ -378,6 +479,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
 
               {/* Seeking Duration */}
@@ -408,6 +512,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
 
               {/* Seeker Mode */}
@@ -436,6 +543,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
 
               {/* Max Rounds */}
@@ -575,6 +685,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
 
               {/* Christmas Blackout */}
@@ -605,6 +718,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
 
               {/* Decoy Density */}
@@ -638,6 +754,9 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
+                <p className="mt-1.5 text-[11px] text-snow-50/60">
+                  {t("lobby.livesRecoveryHint")}
+                </p>
               </div>
             </div>
 

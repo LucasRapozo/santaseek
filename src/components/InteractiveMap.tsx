@@ -28,6 +28,7 @@ import { getPropById } from "../data/props";
 import { useProceduralMap } from "../hooks/useProceduralMap";
 import type { SeekPingItem, TauntItem } from "../hooks/useRoomConnection";
 import { useI18n } from "../i18n/I18nContext";
+import { mulberry32 } from "../utils/mapLayouts";
 
 export type PlacementRenderVariant =
   | "own-draft"
@@ -122,6 +123,74 @@ const BLIZZARD_CLOUD_PUFFS = [
   { left: "50%", top: "24%", size: "46%", rotate: 18, variant: "b", delay: "0.4s" },
   { left: "48%", top: "76%", size: "44%", rotate: -18, variant: "a", delay: "0.7s" },
 ] as const;
+
+interface BlizzardCloudLayer {
+  offsetXPct: number;
+  offsetYPct: number;
+  sizePct: number;
+  animClass: string;
+  delaySec: string;
+}
+
+const BLIZZARD_SPIN_CLASSES = [
+  "blizzard-vortex-cw",
+  "blizzard-vortex-ccw",
+  "blizzard-vortex-inner",
+  "blizzard-vortex-inner-ccw",
+  "blizzard-vortex-cw",
+] as const;
+
+function hashStringToSeed(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0 || 1;
+}
+
+function buildBlizzardCloudLayers(
+  blizzardId: string,
+  radiusX: number
+): BlizzardCloudLayer[] {
+  const rng = mulberry32(hashStringToSeed(blizzardId));
+  const maxOffsetContainerPct = (0.02 / Math.max(0.05, radiusX * 2)) * 100;
+
+  const quadrants = [0, 1, 2, 3];
+  for (let i = quadrants.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = quadrants[i];
+    quadrants[i] = quadrants[j];
+    quadrants[j] = tmp;
+  }
+
+  const layers: BlizzardCloudLayer[] = [];
+
+  const centerAngle = rng() * Math.PI * 2;
+  const centerRadius = (0.12 + rng() * 0.22) * maxOffsetContainerPct;
+  layers.push({
+    offsetXPct: Math.cos(centerAngle) * centerRadius,
+    offsetYPct: Math.sin(centerAngle) * centerRadius,
+    sizePct: Math.round(86 + rng() * 8),
+    animClass: BLIZZARD_SPIN_CLASSES[0],
+    delaySec: `-${(rng() * 4.5).toFixed(2)}s`,
+  });
+
+  for (let idx = 0; idx < 4; idx++) {
+    const q = quadrants[idx];
+    const angle = q * (Math.PI / 2) + (rng() - 0.5) * 0.7;
+    const radius = (0.62 + rng() * 0.38) * maxOffsetContainerPct;
+    layers.push({
+      offsetXPct: Math.cos(angle) * radius,
+      offsetYPct: Math.sin(angle) * radius,
+      sizePct: Math.round(78 + rng() * 18),
+      animClass: BLIZZARD_SPIN_CLASSES[idx + 1],
+      delaySec: `-${(rng() * 4.5).toFixed(2)}s`,
+    });
+  }
+
+  return layers;
+}
 
 export function InteractiveMap({
   map,
@@ -253,6 +322,38 @@ export function InteractiveMap({
       cRect.top + cRect.height / 2
     );
   }, [updateFlashlightFromClientPoint]);
+
+  const isTouchInputRef = useRef<boolean>(
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(pointer: coarse)").matches
+      : false
+  );
+  const blackoutRafRef = useRef<number | null>(null);
+
+  const scheduleTouchRecenter = useCallback(() => {
+    if (blackoutRafRef.current !== null) {
+      window.cancelAnimationFrame(blackoutRafRef.current);
+    }
+    blackoutRafRef.current = window.requestAnimationFrame(() => {
+      blackoutRafRef.current = null;
+      recenterFlashlight();
+    });
+  }, [recenterFlashlight]);
+
+  useEffect(() => {
+    return () => {
+      if (blackoutRafRef.current !== null) {
+        window.cancelAnimationFrame(blackoutRafRef.current);
+        blackoutRafRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (blackoutActive && isTouchInputRef.current) {
+      scheduleTouchRecenter();
+    }
+  }, [blackoutActive, stageSize, isFullscreen, scheduleTouchRecenter]);
 
   const enterFullscreen = useCallback(() => {
     setIsFullscreen(true);
@@ -405,6 +506,14 @@ export function InteractiveMap({
   }, []);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch") {
+      isTouchInputRef.current = true;
+    } else if (e.pointerType === "mouse") {
+      isTouchInputRef.current = false;
+    }
+    if (blackoutActive && (isTouchInputRef.current || e.pointerType === "touch")) {
+      scheduleTouchRecenter();
+    }
     activePointersRef.current.add(e.pointerId);
     if (activePointersRef.current.size > 1) {
       hadMultiTouchRef.current = true;
@@ -470,6 +579,18 @@ export function InteractiveMap({
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!blackoutActive) return;
+    if (e.pointerType === "touch") {
+      isTouchInputRef.current = true;
+      scheduleTouchRecenter();
+      return;
+    }
+    if (e.pointerType === "mouse") {
+      isTouchInputRef.current = false;
+    }
+    if (isTouchInputRef.current) {
+      scheduleTouchRecenter();
+      return;
+    }
     if (activePointersRef.current.size <= 1) {
       updateFlashlightFromClientPoint(e.clientX, e.clientY);
     }
@@ -506,10 +627,20 @@ export function InteractiveMap({
         doubleClick={{ disabled: true }}
         wheel={{ step: 0.14 }}
         panning={{ velocityDisabled: false }}
+        onPanning={() => {
+          if (blackoutActive && isTouchInputRef.current) {
+            scheduleTouchRecenter();
+          }
+        }}
+        onPinching={() => {
+          if (blackoutActive && isTouchInputRef.current) {
+            scheduleTouchRecenter();
+          }
+        }}
         onTransformed={(_ref, state) => {
           setScale(state.scale);
-          if (blackoutActive) {
-            recenterFlashlight();
+          if (blackoutActive && isTouchInputRef.current) {
+            scheduleTouchRecenter();
           }
         }}
       >
@@ -708,119 +839,105 @@ export function InteractiveMap({
                     </div>
                   ))}
 
-                  {/* Localized Blizzards (Layered Snow Clouds, Zero Artificial Backing Circle) */}
-                  {blizzards.map((b) => (
-                    <div
-                      key={b.id}
-                      style={{
-                        left: `${b.x * 100}%`,
-                        top: `${b.y * 100}%`,
-                        width: `${b.radiusX * 2 * 100}%`,
-                        aspectRatio: "1 / 1",
-                        transform: "translate(-50%, -50%)",
-                      }}
-                      className={`pointer-events-none absolute z-30 ${
-                        isSeekerView ? "opacity-100" : "opacity-45"
-                      }`}
-                    >
-                      {blizzardTextureUrl ? (
-                        <>
-                          <img
-                            src={blizzardTextureUrl}
-                            alt=""
-                            draggable={false}
-                            style={{ animationDelay: "0s" }}
-                            className={`blizzard-vortex-cw pointer-events-none select-none absolute -inset-[4%] h-[108%] w-[108%] object-contain ${
-                              isSeekerView
-                                ? "opacity-100 drop-shadow-[0_4px_14px_rgba(186,230,253,0.45)]"
-                                : "opacity-85"
-                            }`}
-                          />
-                          <img
-                            src={blizzardTextureUrl}
-                            alt=""
-                            draggable={false}
-                            style={{ animationDelay: "-2.1s" }}
-                            className={`blizzard-vortex-ccw pointer-events-none select-none absolute -inset-[2%] h-[104%] w-[104%] object-contain ${
-                              isSeekerView ? "opacity-100" : "opacity-80"
-                            }`}
-                          />
-                          <img
-                            src={blizzardTextureUrl}
-                            alt=""
-                            draggable={false}
-                            style={{ animationDelay: "-0.9s" }}
-                            className={`blizzard-vortex-inner pointer-events-none select-none absolute top-[7%] left-[6%] h-[82%] w-[82%] object-contain ${
-                              isSeekerView ? "opacity-100" : "opacity-80"
-                            }`}
-                          />
-                          <img
-                            src={blizzardTextureUrl}
-                            alt=""
-                            draggable={false}
-                            style={{ animationDelay: "-3.4s" }}
-                            className={`blizzard-vortex-inner-ccw pointer-events-none select-none absolute top-[15%] left-[17%] h-[76%] w-[76%] object-contain ${
-                              isSeekerView ? "opacity-100" : "opacity-80"
-                            }`}
-                          />
-                          <img
-                            src={blizzardTextureUrl}
-                            alt=""
-                            draggable={false}
-                            style={{ animationDelay: "-2.7s" }}
-                            className={`blizzard-vortex-inner pointer-events-none select-none absolute inset-[16%] h-[68%] w-[68%] object-contain ${
-                              isSeekerView ? "opacity-100" : "opacity-85"
-                            }`}
-                          />
-                        </>
-                      ) : (
-                        BLIZZARD_CLOUD_PUFFS.map((puff, idx) => (
-                          <div
-                            key={idx}
-                            style={{
-                              left: puff.left,
-                              top: puff.top,
-                              width: puff.size,
-                              height: puff.size,
-                              transform: `translate(-50%, -50%) rotate(${puff.rotate}deg)`,
-                            }}
-                            className="absolute"
-                          >
-                            <div
-                              style={{
-                                animationDelay: puff.delay,
-                                background: isSeekerView
-                                  ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,1) 0%, rgba(224,242,254,0.98) 60%, rgba(186,230,253,0.65) 85%, transparent 100%)"
-                                  : "radial-gradient(circle at 42% 38%, rgba(240,249,255,0.68) 0%, rgba(186,230,253,0.42) 60%, transparent 100%)",
-                              }}
-                              className={`h-full w-full rounded-full ${
-                                puff.variant === "a"
-                                  ? "blizzard-cloud-a"
-                                  : "blizzard-cloud-b"
-                              }`}
-                            />
-                          </div>
-                        ))
-                      )}
+                  {/* Localized Blizzards (5 Spaced Deterministic Cloud Layers) */}
+                  {blizzards.map((b) => {
+                    const cloudLayers = blizzardTextureUrl
+                      ? buildBlizzardCloudLayers(b.id, b.radiusX)
+                      : null;
 
-                      {/* Blowing snow streaks & frost flakes */}
-                      <div className="blizzard-gust absolute inset-[16%]">
-                        <span className="absolute top-[28%] left-[12%] h-1 w-6 rounded-full bg-white/80 blur-[0.5px]" />
-                        <span className="absolute top-[54%] left-[34%] h-1 w-8 rounded-full bg-sky-100/85 blur-[0.5px]" />
-                        <span className="absolute top-[72%] left-[20%] h-1 w-5 rounded-full bg-white/75 blur-[0.5px]" />
-                        <Snowflake
-                          className={`absolute top-[24%] left-[56%] h-4 w-4 ${
-                            isSeekerView ? "text-sky-400/85" : "text-sky-200/80"
-                          }`}
-                        />
-                        <Snowflake
-                          className={`absolute top-[58%] left-[30%] h-3.5 w-3.5 ${
-                            isSeekerView ? "text-sky-500/80" : "text-sky-200/75"
-                          }`}
-                        />
+                    return (
+                      <div
+                        key={b.id}
+                        style={{
+                          left: `${b.x * 100}%`,
+                          top: `${b.y * 100}%`,
+                          width: `${b.radiusX * 2 * 100}%`,
+                          aspectRatio: "1 / 1",
+                          transform: "translate(-50%, -50%)",
+                        }}
+                        className={`pointer-events-none absolute z-30 ${
+                          isSeekerView ? "opacity-100" : "opacity-45"
+                        }`}
+                      >
+                        {cloudLayers ? (
+                          cloudLayers.map((layer, idx) => (
+                            <div
+                              key={idx}
+                              style={{
+                                left: `${50 + layer.offsetXPct}%`,
+                                top: `${50 + layer.offsetYPct}%`,
+                                width: `${layer.sizePct}%`,
+                                height: `${layer.sizePct}%`,
+                                transform: "translate(-50%, -50%)",
+                              }}
+                              className="pointer-events-none absolute"
+                            >
+                              <img
+                                src={blizzardTextureUrl ?? ""}
+                                alt=""
+                                draggable={false}
+                                style={{ animationDelay: layer.delaySec }}
+                                className={`${layer.animClass} pointer-events-none select-none h-full w-full object-contain ${
+                                  isSeekerView
+                                    ? idx === 0
+                                      ? "opacity-100 drop-shadow-[0_4px_14px_rgba(186,230,253,0.45)]"
+                                      : "opacity-100"
+                                    : idx === 0 || idx === 4
+                                      ? "opacity-85"
+                                      : "opacity-80"
+                                }`}
+                              />
+                            </div>
+                          ))
+                        ) : (
+                          BLIZZARD_CLOUD_PUFFS.map((puff, idx) => (
+                            <div
+                              key={idx}
+                              style={{
+                                left: puff.left,
+                                top: puff.top,
+                                width: puff.size,
+                                height: puff.size,
+                                transform: `translate(-50%, -50%) rotate(${puff.rotate}deg)`,
+                              }}
+                              className="absolute"
+                            >
+                              <div
+                                style={{
+                                  animationDelay: puff.delay,
+                                  background: isSeekerView
+                                    ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,1) 0%, rgba(224,242,254,0.98) 60%, rgba(186,230,253,0.65) 85%, transparent 100%)"
+                                    : "radial-gradient(circle at 42% 38%, rgba(240,249,255,0.68) 0%, rgba(186,230,253,0.42) 60%, transparent 100%)",
+                                }}
+                                className={`h-full w-full rounded-full ${
+                                  puff.variant === "a"
+                                    ? "blizzard-cloud-a"
+                                    : "blizzard-cloud-b"
+                                }`}
+                              />
+                            </div>
+                          ))
+                        )}
+
+                        {/* Blowing snow streaks & frost flakes */}
+                        <div className="blizzard-gust absolute inset-[16%]">
+                          <span className="absolute top-[28%] left-[12%] h-1 w-6 rounded-full bg-white/80 blur-[0.5px]" />
+                          <span className="absolute top-[54%] left-[34%] h-1 w-8 rounded-full bg-sky-100/85 blur-[0.5px]" />
+                          <span className="absolute top-[72%] left-[20%] h-1 w-5 rounded-full bg-white/75 blur-[0.5px]" />
+                          <Snowflake
+                            className={`absolute top-[24%] left-[56%] h-4 w-4 ${
+                              isSeekerView ? "text-sky-400/85" : "text-sky-200/80"
+                            }`}
+                          />
+                          <Snowflake
+                            className={`absolute top-[58%] left-[30%] h-3.5 w-3.5 ${
+                              isSeekerView ? "text-sky-500/80" : "text-sky-200/75"
+                            }`}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   {/* HO! HO! HO! Staggered Stacked Taunts */}
                   {taunts.map((taunt) => (
