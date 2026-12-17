@@ -175,10 +175,10 @@ export function LobbyScreen({
                     key={prop.id}
                     type="button"
                     onClick={() => onUpdateProfile({ propId: prop.id })}
-                    className={`relative flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center transition ${
+                    className={`relative flex flex-col items-center gap-1.5 rounded-xl border-2 p-2.5 text-center transition-none md:transition-colors ${
                       isMine
-                        ? "border-gold-400 bg-gold-400/15 shadow-lg shadow-gold-400/10"
-                        : "border-snow-50/10 bg-pine-950/55 hover:border-snow-50/30 hover:bg-pine-800/60"
+                        ? "border-gold-400 bg-[#2f2b18] md:shadow-md md:shadow-gold-400/10"
+                        : "border-snow-50/10 bg-pine-950/85 hover:border-snow-50/30 hover:bg-pine-800/60"
                     }`}
                   >
                     <img
@@ -230,8 +230,8 @@ export function LobbyScreen({
                     key={player.id}
                     className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
                       isSelf
-                        ? "border-gold-400/40 bg-gold-400/10"
-                        : "border-snow-50/10 bg-pine-950/55"
+                        ? "border-gold-400/40 bg-[#242317]"
+                        : "border-snow-50/10 bg-pine-950/85"
                     } ${!player.connected ? "opacity-55" : ""}`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -320,10 +320,10 @@ export function LobbyScreen({
                             mapAspectRatio: map.aspectRatio,
                           })
                         }
-                        className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                        className={`flex items-center gap-3 rounded-xl border-2 p-2.5 text-left transition-none md:transition-colors ${
                           selected
-                            ? "border-gold-400 bg-gold-400/15"
-                            : "border-snow-50/10 bg-pine-950/55 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18]"
+                            : "border-snow-50/10 bg-pine-950/85 hover:border-snow-50/25"
                         } ${!isHost ? "cursor-default" : ""}`}
                       >
                         <img
@@ -367,10 +367,10 @@ export function LobbyScreen({
                         onClick={() =>
                           onUpdateSettings({ hidingDuration: sec })
                         }
-                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        className={`rounded-xl border-2 py-2 text-xs font-bold transition-none md:transition-colors ${
                           active
-                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {sec}s
@@ -397,10 +397,10 @@ export function LobbyScreen({
                         onClick={() =>
                           onUpdateSettings({ seekingDuration: sec })
                         }
-                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        className={`rounded-xl border-2 py-2 text-xs font-bold transition-none md:transition-colors ${
                           active
-                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {sec}s
@@ -425,10 +425,10 @@ export function LobbyScreen({
                         type="button"
                         disabled={!isHost}
                         onClick={() => onUpdateSettings({ seekerMode: mode })}
-                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition-none md:transition-colors ${
                           active
-                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {t(`lobby.mode.${mode}`)}
@@ -457,10 +457,10 @@ export function LobbyScreen({
                           setCustomRoundsOpen(false);
                           onUpdateSettings({ maxRounds: count });
                         }}
-                        className={`min-h-9 min-w-[3.25rem] flex-1 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                        className={`min-h-9 min-w-[3.25rem] flex-1 whitespace-nowrap rounded-xl border-2 px-3.5 py-2 text-xs font-bold transition-none md:transition-colors ${
                           active
-                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {count === null ? t("lobby.roundsFree") : count}
@@ -478,10 +478,10 @@ export function LobbyScreen({
                         applyCustomRounds(customRoundsInput || "7");
                       }
                     }}
-                    className={`min-h-9 flex-1 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    className={`min-h-9 flex-1 whitespace-nowrap rounded-xl border-2 px-3.5 py-2 text-xs font-bold transition-none md:transition-colors ${
                       customRoundsOpen || isCustomRounds
-                        ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                        : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                        : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                     } disabled:cursor-default`}
                   >
                     {t("lobby.roundsCustom")}
@@ -564,10 +564,10 @@ export function LobbyScreen({
                         onClick={() =>
                           onUpdateSettings({ seekerLives: lives })
                         }
-                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        className={`rounded-xl border-2 py-2 text-xs font-bold transition-none md:transition-colors ${
                           active
-                            ? "border-crimson-400 bg-crimson-500/20 text-crimson-200"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-crimson-400 bg-[#3b1b1c] text-crimson-200"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {lives === null ? t("lobby.livesInfinite") : lives}
@@ -594,10 +594,10 @@ export function LobbyScreen({
                         onClick={() =>
                           onUpdateSettings({ blackoutSeconds: sec })
                         }
-                        className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        className={`rounded-xl border-2 py-2 text-xs font-bold transition-none md:transition-colors ${
                           active
-                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {sec === 0 ? t("lobby.blackoutOff") : `${sec}s`}
@@ -624,10 +624,10 @@ export function LobbyScreen({
                         onClick={() =>
                           onUpdateSettings({ decoyCountPerProp: count })
                         }
-                        className={`rounded-xl border px-2 py-2 text-xs font-bold whitespace-nowrap transition ${
+                        className={`rounded-xl border-2 px-2 py-2 text-xs font-bold whitespace-nowrap transition-none md:transition-colors ${
                           active
-                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
-                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                            ? "border-gold-400 bg-[#2f2b18] text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/85 text-snow-50/75 hover:border-snow-50/25"
                         } disabled:cursor-default`}
                       >
                         {t("lobby.decoyOption", {

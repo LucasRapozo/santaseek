@@ -185,30 +185,24 @@
 @keyframes blizzard-spin-cw {
   0% {
     transform: rotate(0deg) scale(0.97);
-    opacity: 0.9;
   }
   50% {
     transform: rotate(180deg) scale(1.03);
-    opacity: 1;
   }
   100% {
     transform: rotate(360deg) scale(0.97);
-    opacity: 0.9;
   }
 }
 
 @keyframes blizzard-spin-ccw {
   0% {
     transform: rotate(360deg) scale(1.03);
-    opacity: 0.88;
   }
   50% {
     transform: rotate(180deg) scale(0.95);
-    opacity: 0.98;
   }
   100% {
     transform: rotate(0deg) scale(1.03);
-    opacity: 0.88;
   }
 }
 
@@ -250,6 +244,10 @@
 
 .blizzard-vortex-inner {
   animation: blizzard-spin-cw 5.4s linear infinite;
+}
+
+.blizzard-vortex-inner-ccw {
+  animation: blizzard-spin-ccw 6.2s linear infinite;
 }
 
 .blizzard-gust {

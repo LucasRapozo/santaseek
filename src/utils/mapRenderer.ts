@@ -230,7 +230,7 @@ function cacheRenderedResult(
   }
 }
 
-function makeCacheKey(
+export function makeProceduralMapKey(
   mapId: ProceduralMapId,
   mapSeed: number,
   decoyCountPerProp: DecoyCountPerProp
@@ -243,7 +243,11 @@ export function getCachedProceduralMap(
   mapSeed: number,
   decoyCountPerProp: DecoyCountPerProp = GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP
 ): ProceduralMapResult | null {
-  return renderedResultCache.get(makeCacheKey(mapId, mapSeed, decoyCountPerProp)) ?? null;
+  return (
+    renderedResultCache.get(
+      makeProceduralMapKey(mapId, mapSeed, decoyCountPerProp)
+    ) ?? null
+  );
 }
 
 /**
@@ -255,9 +259,11 @@ export async function renderProceduralMap(
   mapSeed: number,
   decoyCountPerProp: DecoyCountPerProp = GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP
 ): Promise<ProceduralMapResult> {
-  const key = makeCacheKey(mapId, mapSeed, decoyCountPerProp);
+  const key = makeProceduralMapKey(mapId, mapSeed, decoyCountPerProp);
   const cached = renderedResultCache.get(key);
   if (cached) {
+    renderedResultCache.delete(key);
+    renderedResultCache.set(key, cached);
     return cached;
   }
 

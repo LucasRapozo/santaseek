@@ -39,6 +39,19 @@ export interface LightOffset {
   radius: number;
 }
 
+export interface ObjectCollisionInset {
+  x: number;
+  top: number;
+  bottom: number;
+}
+
+export interface BlockedRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 export interface ObjectSpec {
   id: string;
   imageUrl: string;
@@ -46,6 +59,7 @@ export interface ObjectSpec {
   baseWidth: number;
   layer: "ground" | "object";
   cropTopRatio?: number;
+  collisionInset?: ObjectCollisionInset;
   lightOffsets?: LightOffset[];
 }
 
@@ -77,6 +91,7 @@ export interface ScenePlan {
   layoutIndex: number;
   groundObjects: PlacedSceneObject[];
   sceneObjects: PlacedSceneObject[];
+  blockedRects: BlockedRect[];
   decoys: PlacedDecoy[];
   lightPoints: MapLightPoint[];
 }
@@ -144,6 +159,7 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 368 / 560,
       baseWidth: 0.08,
       layer: "object",
+      collisionInset: { x: 0.08, top: 0.06, bottom: 0.02 },
       lightOffsets: [
         { rx: 0.5, ry: 0.09, color: "#fbbf24", radius: 1.3 },
         { rx: 0.42, ry: 0.42, color: "#f87171", radius: 0.85 },
@@ -164,6 +180,7 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 208 / 560,
       baseWidth: 0.036,
       layer: "object",
+      collisionInset: { x: 0.08, top: 0.06, bottom: 0.02 },
       lightOffsets: [{ rx: 0.5, ry: 0.2, color: "#fef08a", radius: 1.45 }],
     },
   },
@@ -255,6 +272,7 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 222 / 560,
       baseWidth: 0.068,
       layer: "object",
+      collisionInset: { x: 0.08, top: 0.06, bottom: 0.02 },
       lightOffsets: [
         { rx: 0.5, ry: 0.28, color: "#fef08a", radius: 1.4 },
         { rx: 0.48, ry: 0.62, color: "#f87171", radius: 0.85 },
@@ -274,6 +292,7 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 375 / 560,
       baseWidth: 0.082,
       layer: "object",
+      collisionInset: { x: 0.08, top: 0.06, bottom: 0.02 },
       lightOffsets: [
         { rx: 0.5, ry: 0.08, color: "#fbbf24", radius: 1.3 },
         { rx: 0.44, ry: 0.46, color: "#60a5fa", radius: 0.85 },
@@ -1103,6 +1122,108 @@ function samplePlayableDecoyCoord(
   };
 }
 
+const DEFAULT_OBJECT_COLLISION_INSET: ObjectCollisionInset = {
+  x: 0.04,
+  top: 0.05,
+  bottom: 0.02,
+};
+
+function buildBlockedRects(sceneObjects: PlacedSceneObject[]): BlockedRect[] {
+  const rects: BlockedRect[] = [];
+  for (const obj of sceneObjects) {
+    if (obj.spec.layer !== "object") continue;
+    const rawLeft = obj.x - obj.width / 2;
+    const rawRight = obj.x + obj.width / 2;
+    const rawTop = obj.bottomY - obj.height;
+    const rawBottom = obj.bottomY;
+    const inset = obj.spec.collisionInset ?? DEFAULT_OBJECT_COLLISION_INSET;
+
+    const left = rawLeft + obj.width * inset.x;
+    const right = rawRight - obj.width * inset.x;
+    const top = rawTop + obj.height * inset.top;
+    const bottom = rawBottom - obj.height * inset.bottom;
+
+    if (right > left && bottom > top) {
+      rects.push({ left, right, top, bottom });
+    }
+  }
+  return rects;
+}
+
+function intersectsBlockedRects(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  blockedRects: BlockedRect[]
+): boolean {
+  const halfW = width * 0.38;
+  const halfH = height * 0.38;
+  const dLeft = x - halfW;
+  const dRight = x + halfW;
+  const dTop = y - halfH;
+  const dBottom = y + halfH;
+
+  for (const r of blockedRects) {
+    if (dLeft < r.right && dRight > r.left && dTop < r.bottom && dBottom > r.top) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function pickGridFallbackCoord(
+  mapId: ProceduralMapId,
+  width: number,
+  height: number,
+  blockedRects: BlockedRect[],
+  decoys: PlacedDecoy[]
+): { x: number; y: number } | null {
+  const minY =
+    mapId === "christmas-village"
+      ? 0.265
+      : mapId === "santa-workshop"
+        ? 0.295
+        : 0.57;
+  const maxY = mapId === "polar-station" ? 0.955 : 0.95;
+
+  let bestCoord: { x: number; y: number } | null = null;
+  let bestMinDist = -1;
+
+  for (let gx = 0.035; gx <= 0.965; gx += 0.025) {
+    for (let gy = minY; gy <= maxY; gy += 0.025) {
+      if (
+        mapId === "santa-workshop" &&
+        gx > 0.43 &&
+        gx < 0.57 &&
+        gy < 0.325
+      ) {
+        continue;
+      }
+      if (intersectsBlockedRects(gx, gy, width, height, blockedRects)) {
+        continue;
+      }
+
+      let nearest = Number.POSITIVE_INFINITY;
+      for (const existing of decoys) {
+        const dist = Math.hypot(
+          gx - existing.x,
+          (gy - existing.y) / MAP_CANVAS_ASPECT_RATIO
+        );
+        if (dist < nearest) {
+          nearest = dist;
+        }
+      }
+      if (nearest > bestMinDist) {
+        bestMinDist = nearest;
+        bestCoord = { x: gx, y: gy };
+      }
+    }
+  }
+
+  return bestCoord;
+}
+
 /**
  * Generates a deterministic layout, ground/scene object hierarchy,
  * color-varied decoy sprites, and dynamic blackout light points.
@@ -1208,6 +1329,8 @@ export function generateScenePlan(
     sceneObjects.push(chosen);
   }
 
+  const blockedRects = buildBlockedRects(sceneObjects);
+
   // Generate decoyCountPerProp variations for each of the 12 props (84 / 108 / 132 total).
   const perProp = Math.min(DECOY_VARIATIONS_PER_PROP, Math.max(1, decoyCountPerProp));
   const decoySpecs: Array<{ propId: string; variantIndex: number }> = [];
@@ -1237,9 +1360,12 @@ export function generateScenePlan(
     let bestY = 0.6;
     let placed = false;
 
-    for (const minDist of [0.036, 0.028, 0.022, 0.015]) {
-      for (let attempt = 0; attempt < 18; attempt++) {
+    for (const minDist of [0.036, 0.028, 0.02, 0.012]) {
+      for (let attempt = 0; attempt < 20; attempt++) {
         const pt = samplePlayableDecoyCoord(mapId, rng);
+        if (intersectsBlockedRects(pt.x, pt.y, width, height, blockedRects)) {
+          continue;
+        }
         let tooClose = false;
         for (const existing of decoys) {
           const dist = Math.hypot(
@@ -1259,6 +1385,33 @@ export function generateScenePlan(
         }
       }
       if (placed) break;
+    }
+
+    if (!placed) {
+      for (let attempt = 0; attempt < 48; attempt++) {
+        const pt = samplePlayableDecoyCoord(mapId, rng);
+        if (!intersectsBlockedRects(pt.x, pt.y, width, height, blockedRects)) {
+          bestX = pt.x;
+          bestY = pt.y;
+          placed = true;
+          break;
+        }
+      }
+    }
+
+    if (!placed) {
+      const fallback = pickGridFallbackCoord(
+        mapId,
+        width,
+        height,
+        blockedRects,
+        decoys
+      );
+      if (fallback) {
+        bestX = fallback.x;
+        bestY = fallback.y;
+        placed = true;
+      }
     }
 
     if (!placed) {
@@ -1290,6 +1443,7 @@ export function generateScenePlan(
     layoutIndex,
     groundObjects,
     sceneObjects,
+    blockedRects,
     decoys,
     lightPoints,
   };

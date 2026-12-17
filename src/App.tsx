@@ -19,6 +19,8 @@ import { ToastContainer, type ToastItem, type ToastVariant } from "./components/
 import { getPropById } from "./data/props";
 import { I18nProvider, useI18n } from "./i18n/I18nContext";
 import { useRoomConnection, type SeekResultPayload } from "./hooks/useRoomConnection";
+import { isProceduralMapId } from "./utils/mapLayouts";
+import { renderProceduralMap } from "./utils/mapRenderer";
 import { getRoomCodeFromUrl, setRoomCodeInUrl } from "./utils/roomCode";
 import { musicPlayer } from "./utils/music";
 import { soundEngine } from "./utils/sound";
@@ -205,6 +207,28 @@ function SantaSeekApp() {
     }
     prevPhaseRef.current = nextPhase;
   }, [roomState?.phase]);
+
+  useEffect(() => {
+    const phase = roomState?.phase;
+    const mapId = roomState?.settings.mapId;
+    const mapSeed = roomState?.mapSeed;
+    const decoyCount = roomState?.settings.decoyCountPerProp;
+    if (
+      (phase === "HIDING" || phase === "SEEKING") &&
+      mapId &&
+      isProceduralMapId(mapId) &&
+      typeof mapSeed === "number"
+    ) {
+      void renderProceduralMap(mapId, mapSeed, decoyCount).catch(() => {
+        // InteractiveMap keeps its loading gate active until rendering succeeds.
+      });
+    }
+  }, [
+    roomState?.phase,
+    roomState?.settings.mapId,
+    roomState?.mapSeed,
+    roomState?.settings.decoyCountPerProp,
+  ]);
 
   useEffect(() => {
     setRoomCodeInUrl(roomCode);

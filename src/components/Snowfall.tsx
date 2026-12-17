@@ -93,6 +93,7 @@ export function Snowfall({ enabled }: { enabled: boolean }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
+      style={{ transform: "translateZ(0)", willChange: "transform" }}
       className="pointer-events-none select-none fixed inset-0 z-50 block h-full w-full"
     />
   );

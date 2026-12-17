@@ -193,16 +193,16 @@ export function HomeScreen({
                     type="button"
                     onClick={() => onChangeProfile(playerName, prop.id)}
                     title={prop.name[locale]}
-                    className={`group flex flex-col items-center justify-center gap-1 rounded-xl border p-2 transition ${
+                    className={`group flex flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 transition-none md:transition-colors ${
                       selected
-                        ? "border-gold-400 bg-gold-400/15 shadow-md shadow-gold-400/10"
-                        : "border-snow-50/10 bg-pine-950/50 hover:border-snow-50/30 hover:bg-pine-800/70"
+                        ? "border-gold-400 bg-[#2f2b18] md:shadow-md md:shadow-gold-400/10"
+                        : "border-snow-50/10 bg-pine-950/85 hover:border-snow-50/30 hover:bg-pine-800/70"
                     }`}
                   >
                     <img
                       src={prop.imageUrl}
                       alt={prop.name[locale]}
-                      className="h-9 w-9 object-contain transition-transform group-hover:scale-110"
+                      className="h-9 w-9 object-contain md:transition-transform md:group-hover:scale-110"
                     />
                   </button>
                 );

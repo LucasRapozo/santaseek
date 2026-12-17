@@ -9,6 +9,7 @@ import { isProceduralMapId } from "../utils/mapLayouts";
 import {
   getCachedLobbyPreview,
   getCachedProceduralMap,
+  makeProceduralMapKey,
   renderLobbyPreview,
   renderProceduralMap,
   type ProceduralMapResult,
@@ -17,8 +18,9 @@ import {
 const DEFAULT_MAP_SEED = 1;
 
 export interface ResolvedProceduralMap {
-  imageUrl: string;
+  imageUrl: string | null;
   lightPoints: MapLightPoint[];
+  isReady: boolean;
   isGenerating: boolean;
 }
 
@@ -29,6 +31,10 @@ export function useProceduralMap(
 ): ResolvedProceduralMap {
   const isProcedural = Boolean(map.procedural && isProceduralMapId(map.id));
   const effectiveSeed = mapSeed ?? DEFAULT_MAP_SEED;
+  const expectedKey =
+    isProcedural && isProceduralMapId(map.id)
+      ? makeProceduralMapKey(map.id, effectiveSeed, decoyCountPerProp)
+      : null;
 
   const [rendered, setRendered] = useState<ProceduralMapResult | null>(() => {
     if (!isProcedural || !isProceduralMapId(map.id)) return null;
@@ -75,15 +81,23 @@ export function useProceduralMap(
     return {
       imageUrl: map.imageUrl,
       lightPoints: map.lightPoints ?? FALLBACK_LIGHT_POINTS,
+      isReady: true,
       isGenerating: false,
     };
   }
 
+  const cachedNow = isProceduralMapId(map.id)
+    ? getCachedProceduralMap(map.id, effectiveSeed, decoyCountPerProp)
+    : null;
+  const activeResult =
+    cachedNow ?? (rendered && rendered.key === expectedKey ? rendered : null);
+
   return {
-    imageUrl: rendered?.objectUrl ?? map.imageUrl,
+    imageUrl: activeResult?.objectUrl ?? null,
     lightPoints:
-      rendered?.lightPoints ?? map.lightPoints ?? FALLBACK_LIGHT_POINTS,
-    isGenerating: !rendered,
+      activeResult?.lightPoints ?? map.lightPoints ?? FALLBACK_LIGHT_POINTS,
+    isReady: activeResult !== null,
+    isGenerating: activeResult === null,
   };
 }
 

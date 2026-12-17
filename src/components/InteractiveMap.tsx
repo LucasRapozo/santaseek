@@ -140,11 +140,60 @@ export function InteractiveMap({
   onMapClick,
 }: InteractiveMapProps) {
   const { locale, t } = useI18n();
-  const { imageUrl: resolvedMapUrl, lightPoints: dynamicLightPoints } =
-    useProceduralMap(map, mapSeed, decoyCountPerProp);
+  const {
+    imageUrl: resolvedMapUrl,
+    lightPoints: dynamicLightPoints,
+    isReady: isMapUrlReady,
+  } = useProceduralMap(map, mapSeed, decoyCountPerProp);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageWrapperRef = useRef<HTMLDivElement | null>(null);
+  const mapImgRef = useRef<HTMLImageElement | null>(null);
+  const currentResolvedUrlRef = useRef<string | null>(resolvedMapUrl);
+  currentResolvedUrlRef.current = resolvedMapUrl;
   const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+
+  const markImageDecoded = useCallback((src: string) => {
+    const img = mapImgRef.current;
+    if (img && typeof img.decode === "function") {
+      img
+        .decode()
+        .catch(() => {
+          // Proceed when image loaded even if explicit decode rejects.
+        })
+        .finally(() => {
+          if (currentResolvedUrlRef.current === src) {
+            setLoadedSrc(src);
+          }
+        });
+      return;
+    }
+    if (currentResolvedUrlRef.current === src) {
+      setLoadedSrc(src);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!resolvedMapUrl) {
+      setLoadedSrc(null);
+      return;
+    }
+    const img = mapImgRef.current;
+    if (
+      img &&
+      img.complete &&
+      img.naturalWidth > 0 &&
+      img.getAttribute("src") === resolvedMapUrl
+    ) {
+      markImageDecoded(resolvedMapUrl);
+      return;
+    }
+    setLoadedSrc((prev) => (prev === resolvedMapUrl ? prev : null));
+  }, [resolvedMapUrl, markImageDecoded]);
+
+  const isMapVisualReady = Boolean(
+    isMapUrlReady && resolvedMapUrl && loadedSrc === resolvedMapUrl
+  );
 
   const activePointersRef = useRef<Set<number>>(new Set());
   const hadMultiTouchRef = useRef(false);
@@ -385,7 +434,7 @@ export function InteractiveMap({
       return;
     }
 
-    if (!interactive || !onMapClick || !start) return;
+    if (!isMapVisualReady || !interactive || !onMapClick || !start) return;
     if (start.pointerId !== e.pointerId) return;
     if (activePointersRef.current.size > 0) return;
 
@@ -488,15 +537,22 @@ export function InteractiveMap({
                 }}
                 className={`relative inline-block select-none touch-none ${cursorClass}`}
               >
-                <img
-                  src={resolvedMapUrl}
-                  alt={map.name[locale]}
-                  draggable={false}
-                  className="pointer-events-none block h-full w-full rounded-lg object-fill shadow-2xl"
-                />
+                {resolvedMapUrl && (
+                  <img
+                    ref={mapImgRef}
+                    src={resolvedMapUrl}
+                    alt={map.name[locale]}
+                    draggable={false}
+                    onLoad={() => markImageDecoded(resolvedMapUrl)}
+                    className={`pointer-events-none block h-full w-full rounded-lg object-fill shadow-2xl ${
+                      isMapVisualReady ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                )}
 
-                {/* Prop Overlay Layer */}
-                <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
+                {/* Prop & Effects Overlay Layer — strictly gated until composed map decodes */}
+                {isMapVisualReady && (
+                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
                   {placements.map((p) => {
                     const prop = getPropById(p.propId);
                     const isOtherHider = p.variant === "other-hider";
@@ -652,7 +708,7 @@ export function InteractiveMap({
                     </div>
                   ))}
 
-                  {/* Localized Blizzards (Opaque Snow Cloud for Seeker, Translucent for Spectators) */}
+                  {/* Localized Blizzards (Layered Snow Clouds, Zero Artificial Backing Circle) */}
                   {blizzards.map((b) => (
                     <div
                       key={b.id}
@@ -667,42 +723,53 @@ export function InteractiveMap({
                         isSeekerView ? "opacity-100" : "opacity-45"
                       }`}
                     >
-                      {isSeekerView && (
-                        <div
-                          className="pointer-events-none absolute inset-[2%] rounded-full"
-                          style={{
-                            background:
-                              "radial-gradient(circle, rgba(244, 250, 255, 1) 0%, rgba(226, 243, 255, 1) 68%, rgba(206, 234, 254, 0.96) 84%, rgba(186, 230, 253, 0) 100%)",
-                          }}
-                        />
-                      )}
-
                       {blizzardTextureUrl ? (
                         <>
                           <img
                             src={blizzardTextureUrl}
                             alt=""
                             draggable={false}
+                            style={{ animationDelay: "0s" }}
                             className={`blizzard-vortex-cw pointer-events-none select-none absolute -inset-[4%] h-[108%] w-[108%] object-contain ${
                               isSeekerView
                                 ? "opacity-100 drop-shadow-[0_4px_14px_rgba(186,230,253,0.45)]"
-                                : "opacity-75"
+                                : "opacity-85"
                             }`}
                           />
                           <img
                             src={blizzardTextureUrl}
                             alt=""
                             draggable={false}
-                            className={`blizzard-vortex-ccw pointer-events-none select-none absolute inset-[4%] h-[92%] w-[92%] object-contain ${
-                              isSeekerView ? "opacity-95" : "opacity-65"
+                            style={{ animationDelay: "-2.1s" }}
+                            className={`blizzard-vortex-ccw pointer-events-none select-none absolute -inset-[2%] h-[104%] w-[104%] object-contain ${
+                              isSeekerView ? "opacity-100" : "opacity-80"
                             }`}
                           />
                           <img
                             src={blizzardTextureUrl}
                             alt=""
                             draggable={false}
-                            className={`blizzard-vortex-inner pointer-events-none select-none absolute inset-[15%] h-[70%] w-[70%] object-contain ${
-                              isSeekerView ? "opacity-95" : "opacity-60"
+                            style={{ animationDelay: "-0.9s" }}
+                            className={`blizzard-vortex-inner pointer-events-none select-none absolute top-[7%] left-[6%] h-[82%] w-[82%] object-contain ${
+                              isSeekerView ? "opacity-100" : "opacity-80"
+                            }`}
+                          />
+                          <img
+                            src={blizzardTextureUrl}
+                            alt=""
+                            draggable={false}
+                            style={{ animationDelay: "-3.4s" }}
+                            className={`blizzard-vortex-inner-ccw pointer-events-none select-none absolute top-[15%] left-[17%] h-[76%] w-[76%] object-contain ${
+                              isSeekerView ? "opacity-100" : "opacity-80"
+                            }`}
+                          />
+                          <img
+                            src={blizzardTextureUrl}
+                            alt=""
+                            draggable={false}
+                            style={{ animationDelay: "-2.7s" }}
+                            className={`blizzard-vortex-inner pointer-events-none select-none absolute inset-[16%] h-[68%] w-[68%] object-contain ${
+                              isSeekerView ? "opacity-100" : "opacity-85"
                             }`}
                           />
                         </>
@@ -785,7 +852,8 @@ export function InteractiveMap({
                       </span>
                     </div>
                   ))}
-                </div>
+                  </div>
+                )}
               </div>
             </TransformComponent>
 
@@ -868,6 +936,20 @@ export function InteractiveMap({
           </>
         )}
       </TransformWrapper>
+
+      {!isMapVisualReady && (
+        <div className="absolute inset-0 z-[45] flex flex-col items-center justify-center gap-3 bg-pine-950 px-4 text-center">
+          <div className="relative flex h-14 w-14 items-center justify-center">
+            <span className="absolute inset-0 animate-spin rounded-full border-2 border-gold-400/25 border-t-gold-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gold-400/15 text-gold-300">
+              <Snowflake className="h-5 w-5 animate-pulse" />
+            </div>
+          </div>
+          <p className="font-display text-sm font-bold text-snow-50 sm:text-base">
+            {t("map.preparing")}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { GAME_CONSTANTS, type RoomStateSnapshot } from "../../shared/types";
 import { getMapById } from "../data/maps";
 import { getPropById } from "../data/props";
 import { useCountdown } from "../hooks/useCountdown";
+import { useProceduralMap } from "../hooks/useProceduralMap";
 import { useI18n } from "../i18n/I18nContext";
 import { InteractiveMap, type RenderPlacement } from "./InteractiveMap";
 
@@ -31,6 +32,10 @@ export function HidingPhase({
     () => getMapById(roomState.settings.mapId),
     [roomState.settings.mapId]
   );
+
+  // Silently pre-render and cache the procedural map during HIDING (even for Seeker)
+  // so SEEKING starts instantaneously with zero fallback flash.
+  useProceduralMap(map, roomState.mapSeed, roomState.settings.decoyCountPerProp);
 
   const me = roomState.players.find((p) => p.id === playerId);
   const seeker = roomState.players.find((p) => p.id === roomState.seekerId);
