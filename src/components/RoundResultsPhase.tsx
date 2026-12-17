@@ -25,6 +25,7 @@ interface RoundResultsPhaseProps {
   onUpdateName: (name: string) => void;
   onSelectProp: (propId: string) => void;
   onNextRound: () => void;
+  onShowPodium: () => void;
   onResetMatch: () => void;
   onBackToLobby: () => void;
 }
@@ -35,6 +36,7 @@ export function RoundResultsPhase({
   onUpdateName,
   onSelectProp,
   onNextRound,
+  onShowPodium,
   onResetMatch,
   onBackToLobby,
 }: RoundResultsPhaseProps) {
@@ -532,37 +534,63 @@ export function RoundResultsPhase({
           {/* Host Controls */}
           <section className="rounded-2xl border border-snow-50/12 bg-pine-900/95 p-4 shadow-xl md:bg-pine-900/90 md:backdrop-blur-md">
             {isHost ? (
-              <div className="flex flex-col gap-2.5 sm:flex-row">
+              <div className="flex flex-col gap-2.5">
                 {results.isMatchComplete ? (
                   <button
                     type="button"
-                    disabled={!canContinue}
-                    onClick={onResetMatch}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-crimson-500 px-4 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+                    onClick={onShowPodium}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-gold-400 to-amber-500 px-4 py-3 text-sm font-black text-pine-950 shadow-lg transition hover:brightness-105"
                   >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>{t("results.newMatch")}</span>
+                    <Trophy className="h-4.5 w-4.5" />
+                    <span>{t("results.revealPodium")}</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={!canContinue}
-                    onClick={onNextRound}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-crimson-500 px-4 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
-                  >
-                    <span>{t("results.nextRound")}</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      disabled={!canContinue}
+                      onClick={onNextRound}
+                      className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-crimson-500 px-4 py-3 text-sm font-bold text-snow-50 shadow-lg transition hover:bg-crimson-400 disabled:cursor-not-allowed disabled:bg-pine-800 disabled:text-snow-50/40"
+                    >
+                      <span>{t("results.nextRound")}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+
+                    {roomState.settings.maxRounds === null &&
+                      roomState.roundNumber >= 1 && (
+                        <button
+                          type="button"
+                          onClick={onShowPodium}
+                          className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-gold-400/50 bg-[#2f2b18] px-3.5 py-3 text-xs font-bold text-gold-300 transition hover:border-gold-400 hover:bg-gold-400/20"
+                        >
+                          <Trophy className="h-4 w-4" />
+                          <span>{t("results.endAndShowPodium")}</span>
+                        </button>
+                      )}
+                  </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={onBackToLobby}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-snow-50/20 bg-pine-950/70 px-4 py-3 text-sm font-semibold text-snow-50/90 transition hover:border-gold-400/50 hover:text-snow-50"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span>{t("results.backToLobby")}</span>
-                </button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {results.isMatchComplete && (
+                    <button
+                      type="button"
+                      disabled={!canContinue}
+                      onClick={onResetMatch}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-crimson-400/40 bg-crimson-500/15 px-4 py-2.5 text-xs font-bold text-crimson-200 transition hover:bg-crimson-500/25 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{t("results.newMatch")}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onBackToLobby}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-snow-50/20 bg-pine-950/70 px-4 py-2.5 text-xs font-semibold text-snow-50/90 transition hover:border-gold-400/50 hover:text-snow-50"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>{t("results.backToLobby")}</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <p className="py-1 text-center text-xs font-medium text-snow-50/70">

@@ -39,7 +39,7 @@ export const GAME_CONSTANTS = {
 export const REACTION_EMOJIS = ["😂", "😱", "🥶", "👀", "🎄", "🔥"] as const;
 export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
 
-export type RoomPhase = "LOBBY" | "HIDING" | "SEEKING" | "ROUND_RESULTS";
+export type RoomPhase = "LOBBY" | "HIDING" | "SEEKING" | "ROUND_RESULTS" | "PODIUM";
 
 export type JoinIntent = "create" | "join";
 
@@ -142,6 +142,7 @@ export interface RoomStateSnapshot {
   hiddenRemainingCount: number;
   phaseStartedAt: number | null;
   phaseEndsAt: number | null;
+  podiumStartedAt: number | null;
   seekerCooldownUntil: number;
   seekerLivesMax: number | null;
   seekerLivesRemaining: number | null;
@@ -171,6 +172,9 @@ export type ClientMessage =
   | { type: "CAST_BLIZZARD"; x: number; y: number }
   | { type: "TRIGGER_TAUNT" }
   | { type: "NEXT_ROUND" }
+  | { type: "SHOW_PODIUM" }
+  | { type: "PLAY_AGAIN" }
+  | { type: "RETURN_TO_LOBBY" }
   | { type: "BACK_TO_LOBBY" }
   | { type: "RESET_MATCH" }
   | { type: "FORCE_END_ROUND" }

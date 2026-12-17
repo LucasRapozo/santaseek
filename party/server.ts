@@ -81,6 +81,7 @@ export class SantaSeekServer extends Server<Env> {
   private seekerId: string | null = null;
   private phaseStartedAt: number | null = null;
   private phaseEndsAt: number | null = null;
+  private podiumStartedAt: number | null = null;
   private seekerCooldownUntil = 0;
   private seekerLivesMax: number | null = GAME_CONSTANTS.DEFAULT_SEEKER_LIVES;
   private seekerLivesRemaining: number | null = GAME_CONSTANTS.DEFAULT_SEEKER_LIVES;
@@ -204,11 +205,16 @@ export class SantaSeekServer extends Server<Env> {
       case "NEXT_ROUND":
         this.handleNextRound(sender);
         break;
-      case "BACK_TO_LOBBY":
-        this.handleBackToLobby(sender);
+      case "SHOW_PODIUM":
+        this.handleShowPodium(sender);
         break;
+      case "PLAY_AGAIN":
       case "RESET_MATCH":
         this.handleResetMatch(sender);
+        break;
+      case "RETURN_TO_LOBBY":
+      case "BACK_TO_LOBBY":
+        this.handleBackToLobby(sender);
         break;
       case "FORCE_END_ROUND":
         this.handleForceEndRound(sender);
@@ -957,10 +963,29 @@ export class SantaSeekServer extends Server<Env> {
     this.startNewRound();
   }
 
+  private handleShowPodium(conn: Connection): void {
+    const player = this.getPlayerByConn(conn);
+    if (!player || player.id !== this.hostId) return;
+    if (this.phase !== "ROUND_RESULTS" || this.roundNumber < 1) return;
+
+    this.clearPhaseTimers();
+    this.clearBlizzardTimers();
+
+    const now = Date.now();
+    this.phase = "PODIUM";
+    this.podiumStartedAt = now;
+    this.phaseStartedAt = now;
+    this.phaseEndsAt = null;
+    this.activeBlizzards = [];
+    this.seekerCooldownUntil = 0;
+
+    this.broadcastState();
+  }
+
   private handleResetMatch(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player || player.id !== this.hostId) return;
-    if (this.phase !== "ROUND_RESULTS") return;
+    if (this.phase !== "ROUND_RESULTS" && this.phase !== "PODIUM") return;
 
     if (this.getConnectedPlayers().length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
       this.sendToConnection(conn, {
@@ -977,6 +1002,7 @@ export class SantaSeekServer extends Server<Env> {
     this.roundNumber = 0;
     this.pastSeekerIds.clear();
     this.seekerId = null;
+    this.podiumStartedAt = null;
 
     this.startNewRound();
   }
@@ -984,12 +1010,15 @@ export class SantaSeekServer extends Server<Env> {
   private handleBackToLobby(conn: Connection): void {
     const player = this.getPlayerByConn(conn);
     if (!player || player.id !== this.hostId) return;
-    if (this.phase !== "ROUND_RESULTS") return;
+    if (this.phase !== "ROUND_RESULTS" && this.phase !== "PODIUM") return;
+
+    const shouldResetMatch =
+      this.phase === "PODIUM" || Boolean(this.roundResults?.isMatchComplete);
 
     this.clearPhaseTimers();
     this.clearBlizzardTimers();
 
-    if (this.roundResults?.isMatchComplete) {
+    if (shouldResetMatch) {
       for (const p of this.players.values()) {
         p.score = 0;
       }
@@ -998,6 +1027,7 @@ export class SantaSeekServer extends Server<Env> {
     }
 
     this.phase = "LOBBY";
+    this.podiumStartedAt = null;
     this.seekerId = null;
     this.activeHiderIds.clear();
     this.placements.clear();
@@ -1010,6 +1040,7 @@ export class SantaSeekServer extends Server<Env> {
     this.seekerFindsCount = 0;
     this.phaseStartedAt = null;
     this.phaseEndsAt = null;
+    this.podiumStartedAt = null;
     this.seekerCooldownUntil = 0;
     this.roundResults = null;
 
@@ -1102,6 +1133,7 @@ export class SantaSeekServer extends Server<Env> {
     this.seekerLivesRemaining = this.settings.seekerLives;
     this.seekerFindsCount = 0;
     this.roundResults = null;
+    this.podiumStartedAt = null;
     this.seekerCooldownUntil = 0;
 
     for (const p of connected) {
@@ -1469,6 +1501,7 @@ export class SantaSeekServer extends Server<Env> {
     this.seekerId = null;
     this.phaseStartedAt = null;
     this.phaseEndsAt = null;
+    this.podiumStartedAt = null;
     this.seekerCooldownUntil = 0;
     this.settings = SantaSeekServer.createDefaultSettings();
     this.seekerLivesMax = this.settings.seekerLives;
@@ -1606,6 +1639,7 @@ export class SantaSeekServer extends Server<Env> {
       hiddenRemainingCount: this.getRemainingHiddenCount(),
       phaseStartedAt: this.phaseStartedAt,
       phaseEndsAt: this.phaseEndsAt,
+      podiumStartedAt: this.podiumStartedAt,
       seekerCooldownUntil: this.seekerCooldownUntil,
       seekerLivesMax: this.seekerLivesMax,
       seekerLivesRemaining: this.seekerLivesRemaining,

@@ -13,6 +13,7 @@ import { HidingPhase } from "./components/HidingPhase";
 import { HomeScreen } from "./components/HomeScreen";
 import { HowToPlayModal } from "./components/HowToPlayModal";
 import { LobbyScreen } from "./components/LobbyScreen";
+import { PodiumPhase } from "./components/PodiumPhase";
 import { RoundResultsPhase } from "./components/RoundResultsPhase";
 import { SeekingPhase } from "./components/SeekingPhase";
 import { Snowfall } from "./components/Snowfall";
@@ -439,8 +440,17 @@ function SantaSeekApp() {
             onUpdateName={handleUpdateNameInRoom}
             onSelectProp={handleSelectPropInRoom}
             onNextRound={actions.nextRound}
+            onShowPodium={actions.showPodium}
             onResetMatch={actions.resetMatch}
             onBackToLobby={actions.backToLobby}
+          />
+        ) : roomState.phase === "PODIUM" ? (
+          <PodiumPhase
+            roomState={roomState}
+            playerId={playerId}
+            clockOffset={clockOffset}
+            onPlayAgain={actions.playAgain}
+            onReturnToLobby={actions.returnToLobby}
           />
         ) : null}
       </div>

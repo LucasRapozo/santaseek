@@ -93,6 +93,9 @@ class MusicPlayer {
   private context: MusicContext = "menu";
   private menuTrackIndex = 0;
   private volume: number;
+  private duckFactor = 1;
+  private duckFadeTimer: number | null = null;
+  private duckRestoreTimer: number | null = null;
   private enabled: boolean;
   private isPlaying = false;
   private usingFallback = false;
@@ -184,6 +187,65 @@ class MusicPlayer {
     return this.mode === "manual" || this.context === "match";
   }
 
+  private applyEffectiveVolume(): void {
+    const effective = Math.min(1, Math.max(0, this.volume * this.duckFactor));
+    if (this.audio) {
+      this.audio.volume = effective;
+    }
+    if (this.synthGain) {
+      this.synthGain.gain.value = effective * 0.16;
+    }
+  }
+
+  private clearDuckTimers(): void {
+    if (this.duckFadeTimer !== null) {
+      window.clearInterval(this.duckFadeTimer);
+      this.duckFadeTimer = null;
+    }
+    if (this.duckRestoreTimer !== null) {
+      window.clearTimeout(this.duckRestoreTimer);
+      this.duckRestoreTimer = null;
+    }
+  }
+
+  private rampDuckTo(target: number, durationMs: number, steps: number): void {
+    if (this.duckFadeTimer !== null) {
+      window.clearInterval(this.duckFadeTimer);
+      this.duckFadeTimer = null;
+    }
+    const start = this.duckFactor;
+    if (steps <= 0 || durationMs <= 0) {
+      this.duckFactor = target;
+      this.applyEffectiveVolume();
+      return;
+    }
+    let currentStep = 0;
+    const stepMs = Math.max(16, Math.round(durationMs / steps));
+    this.duckFadeTimer = window.setInterval(() => {
+      currentStep += 1;
+      const t = Math.min(1, currentStep / steps);
+      this.duckFactor = start + (target - start) * t;
+      this.applyEffectiveVolume();
+      if (currentStep >= steps) {
+        if (this.duckFadeTimer !== null) {
+          window.clearInterval(this.duckFadeTimer);
+          this.duckFadeTimer = null;
+        }
+      }
+    }, stepMs);
+  }
+
+  public duckMusic(durationMs: number): void {
+    if (typeof window === "undefined") return;
+    this.clearDuckTimers();
+    this.rampDuckTo(0.12, 200, 8);
+    const holdMs = Math.max(400, durationMs - 650);
+    this.duckRestoreTimer = window.setTimeout(() => {
+      this.duckRestoreTimer = null;
+      this.rampDuckTo(1.0, 450, 12);
+    }, holdMs);
+  }
+
   private ensureAudioElement(): HTMLAudioElement | null {
     if (typeof window === "undefined" || typeof Audio === "undefined") {
       return null;
@@ -193,7 +255,7 @@ class MusicPlayer {
       // Keep non-playing tracks unloaded to avoid ~21 MB initial fetch.
       el.preload = "none";
       el.loop = this.shouldLoopAudio();
-      el.volume = this.volume;
+      el.volume = Math.min(1, Math.max(0, this.volume * this.duckFactor));
 
       el.addEventListener("ended", () => {
         if (!this.enabled || this.shouldLoopAudio()) return;
@@ -266,7 +328,7 @@ class MusicPlayer {
       this.synthGain = this.synthCtx.createGain();
       this.synthGain.connect(this.synthCtx.destination);
     }
-    this.synthGain.gain.value = this.volume * 0.16;
+    this.applyEffectiveVolume();
 
     this.usingFallback = true;
     this.noteIndex = 0;
@@ -396,7 +458,7 @@ class MusicPlayer {
       audio.src = track.src;
       this.loadedSrc = track.src;
     }
-    audio.volume = this.volume;
+    this.applyEffectiveVolume();
 
     try {
       await audio.play();
@@ -471,12 +533,7 @@ class MusicPlayer {
     } catch {
       // Ignore storage errors.
     }
-    if (this.audio) {
-      this.audio.volume = this.volume;
-    }
-    if (this.synthGain) {
-      this.synthGain.gain.value = this.volume * 0.16;
-    }
+    this.applyEffectiveVolume();
     this.emit();
   }
 }

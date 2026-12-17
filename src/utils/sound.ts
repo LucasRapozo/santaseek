@@ -1,3 +1,5 @@
+import { musicPlayer } from "./music";
+
 const MUTE_STORAGE_KEY = "santaseek_muted";
 
 const SFX_PATHS = {
@@ -7,6 +9,7 @@ const SFX_PATHS = {
   SEEK_HIT: "/audio/sfx/seek-hit.mp3",
   LIFE_LOST: "/audio/sfx/life-lost.mp3",
   LIFE_GAIN: "/audio/sfx/life-gain.mp3",
+  PODIUM_FANFARE: "/audio/easter-eggs/podium-fanfare.mp3",
 } as const;
 
 class SoundEngine {
@@ -289,6 +292,85 @@ class SoundEngine {
   playBlackoutStart(): void {
     this.playTone(220, 92, 0.45, "sine", 0.1, 0);
     this.playTone(165, 74, 0.5, "triangle", 0.07, 0.06);
+  }
+
+  playDrumroll(durationSec = 1.2): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const totalHits = Math.max(8, Math.round(durationSec * 15));
+    const noiseLen = Math.floor(ctx.sampleRate * 0.055);
+    const buffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    let cursor = 0;
+    for (let i = 0; i < totalHits; i++) {
+      const progress = i / Math.max(1, totalHits - 1);
+      const step = (durationSec / totalHits) * (1.2 - 0.42 * progress);
+      const start = ctx.currentTime + cursor;
+      cursor += step;
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1100 + progress * 450, start);
+      filter.Q.setValueAtTime(1.8, start);
+
+      const hitVol = 0.028 + 0.075 * progress;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(hitVol, start + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.05);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(start);
+      src.stop(start + 0.055);
+
+      if (i % 2 === 0) {
+        this.playTone(110, 82, 0.06, "triangle", 0.03 + 0.04 * progress, cursor);
+      }
+    }
+  }
+
+  playPodiumStep(rank: 2 | 3): void {
+    const chord =
+      rank === 3
+        ? [261.63, 329.63, 392.0, 523.25]
+        : [293.66, 369.99, 440.0, 587.33];
+    chord.forEach((freq, idx) => {
+      this.playTone(freq, freq, 0.24, "triangle", 0.1, idx * 0.045);
+      this.playTone(freq * 2, freq * 2, 0.2, "sine", 0.045, idx * 0.045);
+    });
+  }
+
+  playPodiumFanfare(): void {
+    musicPlayer.duckMusic(4200);
+    this.playSfxFileWithFallback(SFX_PATHS.PODIUM_FANFARE, 0.72, () => {
+      const notes = [
+        { freq: 392.0, delay: 0, dur: 0.14 },
+        { freq: 523.25, delay: 0.12, dur: 0.14 },
+        { freq: 659.25, delay: 0.24, dur: 0.16 },
+        { freq: 783.99, delay: 0.38, dur: 0.24 },
+        { freq: 659.25, delay: 0.6, dur: 0.14 },
+        { freq: 783.99, delay: 0.72, dur: 0.14 },
+        { freq: 1046.5, delay: 0.86, dur: 0.75 },
+      ];
+      for (const n of notes) {
+        this.playTone(n.freq, n.freq, n.dur, "triangle", 0.13, n.delay);
+        this.playTone(n.freq, n.freq, n.dur, "sine", 0.06, n.delay);
+      }
+      // Sparkling victory bells
+      this.playTone(1318.5, 1318.5, 0.65, "sine", 0.065, 0.88);
+      this.playTone(1567.98, 1567.98, 0.7, "sine", 0.06, 0.92);
+      this.playTone(2093.0, 2093.0, 0.85, "sine", 0.05, 0.98);
+    });
   }
 
   playSantaLaugh(): void {

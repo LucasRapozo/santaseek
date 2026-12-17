@@ -295,3 +295,85 @@
 .blackout-twinkle {
   animation: blackout-twinkle-pulse 2.4s ease-in-out infinite;
 }
+
+@keyframes podium-step-rise {
+  0% {
+    transform: translateY(100%) scaleY(0.75);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(-4%) scaleY(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes podium-card-pop {
+  0% {
+    transform: translateY(18px) scale(0.78);
+    opacity: 0;
+  }
+  68% {
+    transform: translateY(-4px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes podium-rays-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes podium-spotlight-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(0.25);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(1);
+  }
+}
+
+@keyframes podium-trophy-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+.podium-step-rise {
+  transform-origin: bottom;
+  animation: podium-step-rise 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.podium-card-pop {
+  animation: podium-card-pop 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.podium-rays-spin {
+  animation: podium-rays-spin 14s linear infinite;
+}
+
+.podium-spotlight-in {
+  transform-origin: top center;
+  animation: podium-spotlight-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.podium-trophy-float {
+  animation: podium-trophy-float 2.8s ease-in-out infinite;
+}
