@@ -18,6 +18,7 @@ import {
 import {
   GAME_CONSTANTS,
   REACTION_EMOJIS,
+  type MapEventPayload,
   type ReactionEmoji,
   type RoomStateSnapshot,
 } from "../../shared/types";
@@ -35,6 +36,7 @@ interface SeekingPhaseProps {
   clockOffset: number;
   recentPings: SeekPingItem[];
   recentTaunts: TauntItem[];
+  activeMapEvents: MapEventPayload[];
   onSeekClick: (x: number, y: number) => void;
   onCastBlizzard: (x: number, y: number) => void;
   onTriggerTaunt: () => void;
@@ -48,6 +50,7 @@ export function SeekingPhase({
   clockOffset,
   recentPings,
   recentTaunts,
+  activeMapEvents,
   onSeekClick,
   onCastBlizzard,
   onTriggerTaunt,
@@ -655,6 +658,7 @@ export function SeekingPhase({
           pings={recentPings}
           blizzards={roomState.activeBlizzards}
           taunts={recentTaunts}
+          mapEvents={activeMapEvents}
           isSeekerView={isSeeker}
           blackoutActive={isBlackoutActive}
           interactive={(isSeeker && !isOnCooldown) || isTargetingBlizzard}

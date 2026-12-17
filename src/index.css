@@ -377,3 +377,422 @@
 .podium-trophy-float {
   animation: podium-trophy-float 2.8s ease-in-out infinite;
 }
+
+@keyframes event-sleigh-fly {
+  0% {
+    left: -20%;
+    transform: translate(-50%, -50%) translateY(6px) rotate(-3deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  25% {
+    transform: translate(-50%, -50%) translateY(-10px) rotate(2deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateY(5px) rotate(-2deg);
+  }
+  75% {
+    transform: translate(-50%, -50%) translateY(-8px) rotate(2deg);
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    left: 118%;
+    transform: translate(-50%, -50%) translateY(2px) rotate(-1deg);
+    opacity: 0;
+  }
+}
+
+@keyframes event-truck-cruise {
+  0% {
+    left: -18%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    left: 116%;
+    opacity: 0;
+  }
+}
+
+@keyframes event-chimney-fire-out {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.94;
+  }
+  82% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes event-smoke-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate(-50%, -50%) translateY(-48px) scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes event-santa-run-right {
+  0% {
+    left: 50%;
+    top: 25%;
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0;
+  }
+  12% {
+    left: 53%;
+    top: 30%;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  28% {
+    left: 66%;
+    top: 33%;
+    transform: translate(-50%, -50%) translateY(-8px);
+  }
+  44% {
+    left: 78%;
+    top: 37%;
+    transform: translate(-50%, -50%) translateY(0);
+  }
+  62% {
+    left: 91%;
+    top: 40%;
+    transform: translate(-50%, -50%) translateY(-8px);
+  }
+  80% {
+    left: 103%;
+    top: 43%;
+    transform: translate(-50%, -50%) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    left: 115%;
+    top: 45%;
+    transform: translate(-50%, -50%) translateY(-6px);
+    opacity: 0;
+  }
+}
+
+@keyframes event-santa-run-left {
+  0% {
+    left: 50%;
+    top: 25%;
+    transform: translate(-50%, -50%) scaleX(-0.45) scaleY(0.45);
+    opacity: 0;
+  }
+  12% {
+    left: 47%;
+    top: 30%;
+    transform: translate(-50%, -50%) scaleX(-1) scaleY(1);
+    opacity: 1;
+  }
+  28% {
+    left: 34%;
+    top: 33%;
+    transform: translate(-50%, -50%) scaleX(-1) translateY(-8px);
+  }
+  44% {
+    left: 22%;
+    top: 37%;
+    transform: translate(-50%, -50%) scaleX(-1) translateY(0);
+  }
+  62% {
+    left: 9%;
+    top: 40%;
+    transform: translate(-50%, -50%) scaleX(-1) translateY(-8px);
+  }
+  80% {
+    left: -3%;
+    top: 43%;
+    transform: translate(-50%, -50%) scaleX(-1) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    left: -15%;
+    top: 45%;
+    transform: translate(-50%, -50%) scaleX(-1) translateY(-6px);
+    opacity: 0;
+  }
+}
+
+@keyframes event-ice-shiver {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0;
+  }
+  10% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translate(-50%, -50%) rotate(-1.5deg);
+  }
+  34% {
+    transform: translate(-50%, -50%) rotate(1.5deg);
+  }
+  46% {
+    transform: translate(-50%, -50%) translateX(-2px) rotate(-2.5deg);
+  }
+  58% {
+    transform: translate(-50%, -50%) translateX(2px) rotate(2.5deg);
+  }
+  70% {
+    transform: translate(-50%, -50%) translateX(-3px) rotate(-3.5deg);
+  }
+  80% {
+    transform: translate(-50%, -50%) translateX(3px) rotate(3.5deg);
+  }
+  88% {
+    transform: translate(-50%, -50%) scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.82);
+    opacity: 0;
+  }
+}
+
+@keyframes event-note-float {
+  0% {
+    transform: translate(-50%, 0) scale(0.7) rotate(-8deg);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -32px) scale(1.12) rotate(10deg);
+    opacity: 0;
+  }
+}
+
+@keyframes event-bear-wave {
+  0% {
+    transform: translate(-50%, -85%) scale(0.6);
+    opacity: 0;
+  }
+  14% {
+    transform: translate(-50%, -85%) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  32% {
+    transform: translate(-50%, -85%) rotate(-6deg);
+  }
+  50% {
+    transform: translate(-50%, -85%) rotate(6deg);
+  }
+  68% {
+    transform: translate(-50%, -85%) rotate(-5deg);
+  }
+  84% {
+    transform: translate(-50%, -85%) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -85%) scale(0.75);
+    opacity: 0;
+  }
+}
+
+@keyframes event-home-alone-shake {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0;
+  }
+  14% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  28%,
+  44%,
+  60%,
+  76% {
+    transform: translate(-50%, -50%) translateX(-2px) rotate(-2deg);
+  }
+  36%,
+  52%,
+  68%,
+  84% {
+    transform: translate(-50%, -50%) translateX(2px) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes event-grinch-left {
+  0% {
+    left: -14%;
+    transform: translate(-50%, -50%) scaleX(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  34% {
+    left: 11%;
+    transform: translate(-50%, -50%) scaleX(1);
+  }
+  54% {
+    left: 12%;
+    transform: translate(-50%, -50%) scaleX(1) rotate(-3deg);
+  }
+  60% {
+    left: 12%;
+    transform: translate(-50%, -50%) scaleX(-1);
+  }
+  92% {
+    left: -10%;
+    opacity: 1;
+  }
+  100% {
+    left: -16%;
+    transform: translate(-50%, -50%) scaleX(-1);
+    opacity: 0;
+  }
+}
+
+@keyframes event-grinch-right {
+  0% {
+    left: 114%;
+    transform: translate(-50%, -50%) scaleX(-1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  34% {
+    left: 89%;
+    transform: translate(-50%, -50%) scaleX(-1);
+  }
+  54% {
+    left: 88%;
+    transform: translate(-50%, -50%) scaleX(-1) rotate(3deg);
+  }
+  60% {
+    left: 88%;
+    transform: translate(-50%, -50%) scaleX(1);
+  }
+  92% {
+    left: 110%;
+    opacity: 1;
+  }
+  100% {
+    left: 116%;
+    transform: translate(-50%, -50%) scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes event-train-puff {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-72%, -180%) scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes event-speech-pop {
+  0% {
+    transform: translate(-50%, -100%) scale(0.65);
+    opacity: 0;
+  }
+  14% {
+    transform: translate(-50%, -100%) scale(1.06);
+    opacity: 1;
+  }
+  22%,
+  84% {
+    transform: translate(-50%, -100%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -100%) translateY(-6px) scale(0.88);
+    opacity: 0;
+  }
+}
+
+.event-sleigh-fly {
+  animation: event-sleigh-fly 7.2s ease-in-out forwards;
+}
+
+.event-truck-cruise {
+  animation: event-truck-cruise 8s linear forwards;
+}
+
+.event-chimney-fire-out {
+  animation: event-chimney-fire-out 6.6s ease-in-out forwards;
+}
+
+.event-smoke-burst {
+  animation: event-smoke-burst 1.6s ease-out forwards;
+}
+
+.event-santa-run-right {
+  animation: event-santa-run-right 5.2s linear forwards;
+}
+
+.event-santa-run-left {
+  animation: event-santa-run-left 5.2s linear forwards;
+}
+
+.event-ice-shiver {
+  animation: event-ice-shiver 5.3s ease-in-out forwards;
+}
+
+.event-note-float {
+  animation: event-note-float 1.3s ease-out infinite;
+}
+
+.event-bear-wave {
+  animation: event-bear-wave 5.6s ease-in-out forwards;
+}
+
+.event-home-alone-shake {
+  animation: event-home-alone-shake 3.6s ease-in-out forwards;
+}
+
+.event-grinch-left {
+  animation: event-grinch-left 5.6s ease-in-out forwards;
+}
+
+.event-grinch-right {
+  animation: event-grinch-right 5.6s ease-in-out forwards;
+}
+
+.event-train-puff {
+  animation: event-train-puff 1.6s ease-out forwards;
+}
+
+.event-speech-pop {
+  animation: event-speech-pop 3.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

@@ -41,6 +41,27 @@ export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
 
 export type RoomPhase = "LOBBY" | "HIDING" | "SEEKING" | "ROUND_RESULTS" | "PODIUM";
 
+export type MapEventKind =
+  | "santa_sleigh"
+  | "santa_chimney"
+  | "frozen_mariah"
+  | "frozen_teteu"
+  | "holiday_truck"
+  | "polar_bear"
+  | "home_alone"
+  | "grinch_steal"
+  | "train_steam"
+  | "decoy_speech";
+
+export interface MapEventPayload {
+  id: string;
+  kind: MapEventKind;
+  seed: number;
+  durationMs: number;
+  variantIndex: number;
+  startedAt: number;
+}
+
 export type JoinIntent = "create" | "join";
 
 export type SeekerMode = "sequential" | "random";
@@ -218,13 +239,8 @@ export type ServerMessage =
       senderName: string;
       timestamp: number;
     }
-  | {
-      type: "TAUNT_TRIGGERED";
-      id: string;
-      x: number;
-      y: number;
-      timestamp: number;
-    }
+  | { type: "TAUNT_TRIGGERED"; id: string; x: number; y: number; timestamp: number }
+  | { type: "MAP_EVENT"; event: MapEventPayload }
   | { type: "SYSTEM_EVENT"; code: SystemEventCode; actorName?: string }
   | { type: "ERROR"; code: string; message: string }
   | { type: "PONG"; clientTime: number; serverNow: number };

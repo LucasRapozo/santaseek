@@ -5,7 +5,11 @@ import {
   type MapDefinition,
   type MapLightPoint,
 } from "../data/maps";
-import { isProceduralMapId } from "../utils/mapLayouts";
+import {
+  EMPTY_MAP_EVENT_ANCHORS,
+  isProceduralMapId,
+  type MapEventAnchors,
+} from "../utils/mapLayouts";
 import {
   getCachedLobbyPreview,
   getCachedProceduralMap,
@@ -20,6 +24,7 @@ const DEFAULT_MAP_SEED = 1;
 export interface ResolvedProceduralMap {
   imageUrl: string | null;
   lightPoints: MapLightPoint[];
+  eventAnchors: MapEventAnchors;
   isReady: boolean;
   isGenerating: boolean;
 }
@@ -81,6 +86,7 @@ export function useProceduralMap(
     return {
       imageUrl: map.imageUrl,
       lightPoints: map.lightPoints ?? FALLBACK_LIGHT_POINTS,
+      eventAnchors: EMPTY_MAP_EVENT_ANCHORS,
       isReady: true,
       isGenerating: false,
     };
@@ -96,6 +102,7 @@ export function useProceduralMap(
     imageUrl: activeResult?.objectUrl ?? null,
     lightPoints:
       activeResult?.lightPoints ?? map.lightPoints ?? FALLBACK_LIGHT_POINTS,
+    eventAnchors: activeResult?.eventAnchors ?? EMPTY_MAP_EVENT_ANCHORS,
     isReady: activeResult !== null,
     isGenerating: activeResult === null,
   };

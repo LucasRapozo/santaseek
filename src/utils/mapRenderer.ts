@@ -3,6 +3,7 @@ import type { MapLightPoint } from "../data/maps";
 import { getDecoySprites, type DecoySprite } from "./decoyGenerator";
 import {
   generateScenePlan,
+  type MapEventAnchors,
   type PlacedDecoy,
   type PlacedSceneObject,
   type ProceduralMapId,
@@ -19,6 +20,7 @@ export interface ProceduralMapResult {
   key: string;
   objectUrl: string;
   lightPoints: MapLightPoint[];
+  eventAnchors: MapEventAnchors;
 }
 
 const imageLoadCache = new Map<string, Promise<HTMLImageElement>>();
@@ -288,6 +290,7 @@ export async function renderProceduralMap(
       key,
       objectUrl,
       lightPoints: plan.lightPoints,
+      eventAnchors: plan.eventAnchors,
     };
 
     cacheRenderedResult(key, result);

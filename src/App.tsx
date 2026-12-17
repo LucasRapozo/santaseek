@@ -3,6 +3,7 @@ import { Snowflake, WifiOff } from "lucide-react";
 import {
   GAME_CONSTANTS,
   type JoinIntent,
+  type MapEventPayload,
   type RoomPhase,
   type SystemEventCode,
 } from "../shared/types";
@@ -158,6 +159,10 @@ function SantaSeekApp() {
     soundEngine.playSantaLaugh();
   }, []);
 
+  const handleMapEvent = useCallback((event: MapEventPayload) => {
+    soundEngine.playMapEventSfx(event.kind);
+  }, []);
+
   const handleRoomNotFound = useCallback(() => {
     setRoomCode(null);
     setInitialInviteCode(null);
@@ -173,6 +178,7 @@ function SantaSeekApp() {
     recentPings,
     recentReactions,
     recentTaunts,
+    recentMapEvents,
     actions,
     reconnect,
   } = useRoomConnection({
@@ -182,6 +188,7 @@ function SantaSeekApp() {
     propId,
     onSeekResult: handleSeekResult,
     onTauntTriggered: handleTauntTriggered,
+    onMapEvent: handleMapEvent,
     onSystemEvent: handleSystemEvent,
     onErrorMessage: handleErrorMessage,
     onRoomNotFound: handleRoomNotFound,
@@ -427,6 +434,7 @@ function SantaSeekApp() {
             clockOffset={clockOffset}
             recentPings={recentPings}
             recentTaunts={recentTaunts}
+            activeMapEvents={recentMapEvents}
             onSeekClick={actions.seekClick}
             onCastBlizzard={actions.castBlizzard}
             onTriggerTaunt={actions.triggerTaunt}

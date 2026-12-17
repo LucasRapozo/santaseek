@@ -1,3 +1,4 @@
+import type { MapEventKind } from "../../shared/types";
 import { musicPlayer } from "./music";
 
 const MUTE_STORAGE_KEY = "santaseek_muted";
@@ -10,12 +11,20 @@ const SFX_PATHS = {
   LIFE_LOST: "/audio/sfx/life-lost.mp3",
   LIFE_GAIN: "/audio/sfx/life-gain.mp3",
   PODIUM_FANFARE: "/audio/easter-eggs/podium-fanfare.mp3",
+  MARIAH_DEFROST: "/audio/easter-eggs/mariah.mp3",
+  TETEU_DEFROST: "/audio/easter-eggs/mc-teteu.mp3",
+  SLEIGH_BELLS: "/audio/easter-eggs/sleigh-bells.mp3",
+  CHIMNEY_FALL: "/audio/easter-eggs/chimney-fall.mp3",
+  TRAIN_WHISTLE: "/audio/easter-eggs/train-whistle.mp3",
+  HOME_ALONE: "/audio/easter-eggs/home-alone.mp3",
+  GRINCH_GIGGLE: "/audio/easter-eggs/grinch-giggle.mp3",
 } as const;
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean;
   private failedSfxUrls = new Set<string>();
+  private audioBufferCache = new Map<string, Promise<AudioBuffer>>();
 
   constructor() {
     this.muted = this.readStoredMute();
@@ -371,6 +380,273 @@ class SoundEngine {
       this.playTone(1567.98, 1567.98, 0.7, "sine", 0.06, 0.92);
       this.playTone(2093.0, 2093.0, 0.85, "sine", 0.05, 0.98);
     });
+  }
+
+  private loadDecodedBuffer(
+    ctx: AudioContext,
+    url: string
+  ): Promise<AudioBuffer> {
+    const existing = this.audioBufferCache.get(url);
+    if (existing) return existing;
+
+    const promise = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arr) => ctx.decodeAudioData(arr))
+      .catch((err) => {
+        this.audioBufferCache.delete(url);
+        throw err;
+      });
+
+    this.audioBufferCache.set(url, promise);
+    return promise;
+  }
+
+  /**
+   * Decodes and plays a short meme audio clip routed through a progressive
+   * ice-block / deep-well DSP chain (sweeping lowpass + bandpass cavern delay)
+   * while softly ducking the background soundtrack.
+   */
+  playDefrostingMemeAudio(url: string, maxDurationMs = 5500): void {
+    if (this.muted || typeof window === "undefined") return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    void this.loadDecodedBuffer(ctx, url)
+      .then((buffer) => {
+        if (this.muted) return;
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
+
+        const playDur = Math.min(maxDurationMs / 1000, buffer.duration);
+        if (playDur <= 0.1) return;
+
+        musicPlayer.duckMusic(Math.round(playDur * 1000) + 300);
+
+        const start = ctx.currentTime + 0.02;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+
+        const iceLowpass = ctx.createBiquadFilter();
+        iceLowpass.type = "lowpass";
+        iceLowpass.Q.setValueAtTime(2.0, start);
+        iceLowpass.frequency.setValueAtTime(360, start);
+        iceLowpass.frequency.exponentialRampToValueAtTime(650, start + playDur);
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(0.0001, start);
+        masterGain.gain.linearRampToValueAtTime(0.85, start + 0.15);
+        const fadeOutStart = Math.max(start + 0.16, start + playDur - 0.35);
+        masterGain.gain.setValueAtTime(0.85, fadeOutStart);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, start + playDur);
+
+        // Deep-well / ice-cavern echo parallel branch
+        const delay = ctx.createDelay(0.5);
+        delay.delayTime.setValueAtTime(0.095, start);
+
+        const wellBandpass = ctx.createBiquadFilter();
+        wellBandpass.type = "bandpass";
+        wellBandpass.frequency.setValueAtTime(550, start);
+        wellBandpass.Q.setValueAtTime(1.6, start);
+
+        const feedbackGain = ctx.createGain();
+        feedbackGain.gain.setValueAtTime(0.34, start);
+
+        const wetGain = ctx.createGain();
+        wetGain.gain.setValueAtTime(0.45, start);
+
+        source.connect(iceLowpass);
+        iceLowpass.connect(masterGain);
+
+        iceLowpass.connect(delay);
+        delay.connect(wellBandpass);
+        wellBandpass.connect(feedbackGain);
+        feedbackGain.connect(delay);
+        wellBandpass.connect(wetGain);
+        wetGain.connect(masterGain);
+
+        masterGain.connect(ctx.destination);
+        source.start(start, 0, playDur);
+      })
+      .catch(() => {
+        // Ignore decode errors so event visuals still run cleanly.
+      });
+  }
+
+  private playSleighBells(): void {
+    this.playSfxFileWithFallback(SFX_PATHS.SLEIGH_BELLS, 0.55, () => {
+      const bellFreqs = [2093, 2637, 2349, 2637, 3136, 2637, 2093, 2637];
+      bellFreqs.forEach((f, idx) => {
+        this.playTone(f, f * 1.01, 0.12, "sine", 0.045, idx * 0.14);
+      });
+      this.playTone(523.25, 659.25, 0.45, "triangle", 0.055, 0.05);
+    });
+  }
+
+  private playChimneyFall(): void {
+    this.playSfxFileWithFallback(SFX_PATHS.CHIMNEY_FALL, 0.62, () => {
+      // Falling whistle + chimney thud + sizzling fire extinguish + quick pattering steps
+      this.playTone(620, 140, 0.36, "sine", 0.08, 0);
+      this.playTone(130, 52, 0.18, "triangle", 0.14, 0.34);
+
+      const ctx = this.ensureContext();
+      if (ctx) {
+        const dur = 0.65;
+        const start = ctx.currentTime + 0.36;
+        const size = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < size; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "highpass";
+        filter.frequency.setValueAtTime(1600, start);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.095, start + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(start);
+        noise.stop(start + dur + 0.02);
+      }
+
+      for (let i = 0; i < 6; i++) {
+        this.playTone(210 - (i % 2) * 35, 110, 0.06, "triangle", 0.055, 0.95 + i * 0.12);
+      }
+    });
+  }
+
+  private playIceCrack(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const offsets = [0, 0.09, 0.22];
+    for (const off of offsets) {
+      const start = ctx.currentTime + off;
+      const size = Math.floor(ctx.sampleRate * 0.07);
+      const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < size; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.25));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(2800, start);
+      filter.Q.setValueAtTime(2.5, start);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.11, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.065);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(start);
+      noise.stop(start + 0.075);
+    }
+  }
+
+  private playTrainWhistle(): void {
+    this.playSfxFileWithFallback(SFX_PATHS.TRAIN_WHISTLE, 0.62, () => {
+      const puffs = [0, 0.42];
+      puffs.forEach((delay, idx) => {
+        const dur = idx === 0 ? 0.3 : 0.72;
+        this.playTone(587.33, 582, dur, "triangle", 0.075, delay);
+        this.playTone(739.99, 734, dur, "triangle", 0.055, delay);
+        this.playTone(880, 872, dur, "sine", 0.035, delay);
+      });
+    });
+  }
+
+  private playHomeAloneSurprise(): void {
+    this.playSfxFileWithFallback(SFX_PATHS.HOME_ALONE, 0.6, () => {
+      this.playTone(440, 880, 0.14, "triangle", 0.09, 0);
+      this.playTone(880, 1174.66, 0.22, "sine", 0.085, 0.1);
+      this.playTone(987.77, 783.99, 0.18, "triangle", 0.07, 0.26);
+    });
+  }
+
+  private playGrinchGiggle(): void {
+    this.playSfxFileWithFallback(SFX_PATHS.GRINCH_GIGGLE, 0.6, () => {
+      // Sneaky tiptoe pizzicato notes + mischievous chuckle
+      const tiptoe = [196, 207.65, 220, 233.08];
+      tiptoe.forEach((freq, idx) => {
+        this.playTone(freq, freq * 0.96, 0.08, "triangle", 0.07, idx * 0.18);
+      });
+      const chuckle = [392, 349.23, 329.63, 293.66];
+      chuckle.forEach((freq, idx) => {
+        this.playTone(freq, freq * 0.9, 0.09, "sawtooth", 0.04, 1.05 + idx * 0.13);
+      });
+    });
+  }
+
+  private playTruckChime(): void {
+    this.playTone(440, 440, 0.22, "triangle", 0.055, 0);
+    this.playTone(554.37, 554.37, 0.34, "triangle", 0.06, 0.14);
+    this.playTone(659.25, 659.25, 0.4, "sine", 0.045, 0.28);
+  }
+
+  private playPolarBearWave(): void {
+    this.playTone(523.25, 523.25, 0.16, "sine", 0.06, 0);
+    this.playTone(659.25, 659.25, 0.18, "sine", 0.06, 0.11);
+    this.playTone(783.99, 783.99, 0.24, "sine", 0.055, 0.22);
+  }
+
+  private playSpeechPop(): void {
+    this.playTone(380, 720, 0.08, "sine", 0.06, 0);
+  }
+
+  playMapEventSfx(kind: MapEventKind): void {
+    switch (kind) {
+      case "santa_sleigh":
+        this.playSleighBells();
+        break;
+      case "santa_chimney":
+        this.playChimneyFall();
+        break;
+      case "frozen_mariah":
+        this.playIceCrack();
+        this.playDefrostingMemeAudio(SFX_PATHS.MARIAH_DEFROST, 5400);
+        break;
+      case "frozen_teteu":
+        this.playIceCrack();
+        this.playDefrostingMemeAudio(SFX_PATHS.TETEU_DEFROST, 5200);
+        break;
+      case "holiday_truck":
+        this.playTruckChime();
+        break;
+      case "polar_bear":
+        this.playPolarBearWave();
+        break;
+      case "home_alone":
+        this.playHomeAloneSurprise();
+        break;
+      case "grinch_steal":
+        this.playGrinchGiggle();
+        break;
+      case "train_steam":
+        this.playTrainWhistle();
+        break;
+      case "decoy_speech":
+        this.playSpeechPop();
+        break;
+      default:
+        break;
+    }
   }
 
   playSantaLaugh(): void {

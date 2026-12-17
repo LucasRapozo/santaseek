@@ -22,6 +22,7 @@ import {
   GAME_CONSTANTS,
   type ActiveBlizzard,
   type DecoyCountPerProp,
+  type MapEventPayload,
 } from "../../shared/types";
 import { FALLBACK_LIGHT_POINTS, type MapDefinition } from "../data/maps";
 import { getPropById } from "../data/props";
@@ -29,6 +30,7 @@ import { useProceduralMap } from "../hooks/useProceduralMap";
 import type { SeekPingItem, TauntItem } from "../hooks/useRoomConnection";
 import { useI18n } from "../i18n/I18nContext";
 import { mulberry32 } from "../utils/mapLayouts";
+import { MapEventsLayer } from "./MapEventsLayer";
 
 export type PlacementRenderVariant =
   | "own-draft"
@@ -59,6 +61,7 @@ interface InteractiveMapProps {
   pings?: SeekPingItem[];
   blizzards?: ActiveBlizzard[];
   taunts?: TauntItem[];
+  mapEvents?: MapEventPayload[];
   isSeekerView?: boolean;
   blackoutActive?: boolean;
   interactive?: boolean;
@@ -200,6 +203,7 @@ export function InteractiveMap({
   pings = [],
   blizzards = [],
   taunts = [],
+  mapEvents = [],
   isSeekerView = false,
   blackoutActive = false,
   interactive = false,
@@ -212,6 +216,7 @@ export function InteractiveMap({
   const {
     imageUrl: resolvedMapUrl,
     lightPoints: dynamicLightPoints,
+    eventAnchors,
     isReady: isMapUrlReady,
   } = useProceduralMap(map, mapSeed, decoyCountPerProp);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -969,6 +974,13 @@ export function InteractiveMap({
                       </span>
                     </div>
                   ))}
+
+                  {/* Synchronized Procedural Map Events & Easter Eggs */}
+                  <MapEventsLayer
+                    mapId={map.id}
+                    events={mapEvents}
+                    anchors={eventAnchors}
+                  />
                   </div>
                 )}
               </div>

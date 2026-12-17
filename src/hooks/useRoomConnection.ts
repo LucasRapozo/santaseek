@@ -4,6 +4,7 @@ import type { CloseEvent as PartyCloseEvent } from "partysocket/ws";
 import type {
   ClientMessage,
   JoinIntent,
+  MapEventPayload,
   PlayerPublic,
   ReactionEmoji,
   RoomSettings,
@@ -51,6 +52,7 @@ interface UseRoomConnectionOptions {
   propId: string;
   onSeekResult?: (msg: SeekResultPayload) => void;
   onTauntTriggered?: (taunt: TauntItem) => void;
+  onMapEvent?: (event: MapEventPayload) => void;
   onSystemEvent?: (code: SystemEventCode, actorName?: string) => void;
   onErrorMessage?: (message: string) => void;
   onRoomNotFound?: (code: string, message: string) => void;
@@ -84,6 +86,7 @@ export function useRoomConnection({
   propId,
   onSeekResult,
   onTauntTriggered,
+  onMapEvent,
   onSystemEvent,
   onErrorMessage,
   onRoomNotFound,
@@ -103,6 +106,7 @@ export function useRoomConnection({
   const callbacksRef = useRef({
     onSeekResult,
     onTauntTriggered,
+    onMapEvent,
     onSystemEvent,
     onErrorMessage,
     onRoomNotFound,
@@ -110,6 +114,7 @@ export function useRoomConnection({
   callbacksRef.current = {
     onSeekResult,
     onTauntTriggered,
+    onMapEvent,
     onSystemEvent,
     onErrorMessage,
     onRoomNotFound,
@@ -124,6 +129,7 @@ export function useRoomConnection({
     FloatingReactionItem[]
   >([]);
   const [recentTaunts, setRecentTaunts] = useState<TauntItem[]>([]);
+  const [recentMapEvents, setRecentMapEvents] = useState<MapEventPayload[]>([]);
   const [lastError, setLastError] = useState<string | null>(null);
   const [reconnectNonce, setReconnectNonce] = useState(0);
 
@@ -145,6 +151,7 @@ export function useRoomConnection({
       setRecentPings([]);
       setRecentReactions([]);
       setRecentTaunts([]);
+      setRecentMapEvents([]);
       setLastError(null);
       return;
     }
@@ -202,6 +209,9 @@ export function useRoomConnection({
           hasJoinedRoomRef.current = true;
           setRoomState(msg.state);
           setClockOffset(msg.state.serverNow - Date.now());
+          if (msg.state.phase !== "SEEKING") {
+            setRecentMapEvents([]);
+          }
           break;
         case "PONG": {
           const rtt = Date.now() - msg.clientTime;
@@ -250,6 +260,15 @@ export function useRoomConnection({
             setRecentTaunts((prev) => prev.filter((t) => t.id !== taunt.id));
           }, TAUNT_TTL_MS);
           callbacksRef.current.onTauntTriggered?.(taunt);
+          break;
+        }
+        case "MAP_EVENT": {
+          const evt = msg.event;
+          setRecentMapEvents((prev) => [...prev.slice(-5), evt]);
+          window.setTimeout(() => {
+            setRecentMapEvents((prev) => prev.filter((item) => item.id !== evt.id));
+          }, evt.durationMs + 400);
+          callbacksRef.current.onMapEvent?.(evt);
           break;
         }
         case "SYSTEM_EVENT":
@@ -360,6 +379,7 @@ export function useRoomConnection({
     recentPings,
     recentReactions,
     recentTaunts,
+    recentMapEvents,
     lastError,
     actions,
     reconnect,

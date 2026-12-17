@@ -86,6 +86,27 @@ export interface PlacedDecoy {
   sortY: number;
 }
 
+export interface MapPoint {
+  x: number;
+  y: number;
+}
+
+export interface MapEventAnchors {
+  iceRinkCenter?: MapPoint;
+  chaletWindows: MapPoint[];
+  locomotiveChimney?: MapPoint;
+  trackSideSpots: MapPoint[];
+  polarBearSpots: MapPoint[];
+  decoySpots: MapPoint[];
+}
+
+export const EMPTY_MAP_EVENT_ANCHORS: MapEventAnchors = {
+  chaletWindows: [],
+  trackSideSpots: [],
+  polarBearSpots: [],
+  decoySpots: [],
+};
+
 export interface ScenePlan {
   baseImageUrl: string;
   layoutIndex: number;
@@ -94,6 +115,7 @@ export interface ScenePlan {
   blockedRects: BlockedRect[];
   decoys: PlacedDecoy[];
   lightPoints: MapLightPoint[];
+  eventAnchors: MapEventAnchors;
 }
 
 interface ObjectSlot {
@@ -1224,6 +1246,110 @@ function pickGridFallbackCoord(
   return bestCoord;
 }
 
+function buildEventAnchors(
+  mapId: ProceduralMapId,
+  groundObjects: PlacedSceneObject[],
+  sceneObjects: PlacedSceneObject[],
+  blockedRects: BlockedRect[],
+  decoys: PlacedDecoy[]
+): MapEventAnchors {
+  const iceRink = groundObjects.find((o) => o.spec.id === "ice-rink");
+  const iceRinkCenter: MapPoint | undefined = iceRink
+    ? {
+        x: clamp(iceRink.x, 0.14, 0.86),
+        y: clamp(iceRink.bottomY - iceRink.height * 0.52, 0.36, 0.86),
+      }
+    : undefined;
+
+  const chaletWindows: MapPoint[] = [];
+  for (const obj of sceneObjects) {
+    if (obj.spec.id !== "chalet") continue;
+    const rx = obj.flipX ? 1 - 0.51 : 0.51;
+    const wx = obj.x - obj.width / 2 + rx * obj.width;
+    const wy = obj.bottomY - obj.height + 0.72 * obj.height;
+    if (wx >= 0.05 && wx <= 0.95 && wy >= 0.18 && wy <= 0.92) {
+      chaletWindows.push({ x: wx, y: wy });
+    }
+  }
+
+  const locomotive = sceneObjects.find((o) => o.spec.id === "locomotive");
+  const locomotiveChimney: MapPoint | undefined = locomotive
+    ? {
+        x: clamp(
+          locomotive.x -
+            locomotive.width / 2 +
+            (locomotive.flipX ? 1 - 0.73 : 0.73) * locomotive.width,
+          0.04,
+          0.96
+        ),
+        y: clamp(
+          locomotive.bottomY - locomotive.height + 0.19 * locomotive.height,
+          0.22,
+          0.55
+        ),
+      }
+    : undefined;
+
+  const trackSideSpots: MapPoint[] = [];
+  if (mapId === "polar-station") {
+    for (const cy of [0.595, 0.645]) {
+      for (const cx of [0.16, 0.28, 0.42, 0.58, 0.72, 0.84]) {
+        if (!intersectsBlockedRects(cx, cy, 0.055, 0.08, blockedRects)) {
+          trackSideSpots.push({ x: cx, y: cy });
+        }
+      }
+    }
+    if (trackSideSpots.length === 0) {
+      trackSideSpots.push(
+        { x: 0.24, y: 0.61 },
+        { x: 0.5, y: 0.61 },
+        { x: 0.76, y: 0.61 }
+      );
+    }
+  }
+
+  const polarBearSpots: MapPoint[] = [];
+  if (mapId === "christmas-village") {
+    if (iceRink) {
+      const candidates: MapPoint[] = [
+        {
+          x: clamp(iceRink.x - iceRink.width * 0.56, 0.08, 0.92),
+          y: clamp(iceRink.bottomY - iceRink.height * 0.36, 0.42, 0.88),
+        },
+        {
+          x: clamp(iceRink.x + iceRink.width * 0.56, 0.08, 0.92),
+          y: clamp(iceRink.bottomY - iceRink.height * 0.36, 0.42, 0.88),
+        },
+      ];
+      for (const c of candidates) {
+        if (!intersectsBlockedRects(c.x, c.y, 0.055, 0.075, blockedRects)) {
+          polarBearSpots.push(c);
+        }
+      }
+    }
+    if (polarBearSpots.length === 0) {
+      polarBearSpots.push({ x: 0.14, y: 0.62 }, { x: 0.86, y: 0.62 });
+    }
+  } else if (mapId === "polar-station") {
+    if (trackSideSpots.length > 0) {
+      polarBearSpots.push(...trackSideSpots.slice(0, 4));
+    } else {
+      polarBearSpots.push({ x: 0.14, y: 0.68 }, { x: 0.86, y: 0.68 });
+    }
+  }
+
+  const decoySpots: MapPoint[] = decoys.map((d) => ({ x: d.x, y: d.y }));
+
+  return {
+    iceRinkCenter,
+    chaletWindows,
+    locomotiveChimney,
+    trackSideSpots,
+    polarBearSpots,
+    decoySpots,
+  };
+}
+
 /**
  * Generates a deterministic layout, ground/scene object hierarchy,
  * color-varied decoy sprites, and dynamic blackout light points.
@@ -1438,6 +1564,14 @@ export function generateScenePlan(
     BASE_LIGHTS_BY_MAP[mapId]
   );
 
+  const eventAnchors = buildEventAnchors(
+    mapId,
+    groundObjects,
+    sceneObjects,
+    blockedRects,
+    decoys
+  );
+
   return {
     baseImageUrl: BASE_IMAGES_BY_MAP[mapId],
     layoutIndex,
@@ -1446,5 +1580,6 @@ export function generateScenePlan(
     blockedRects,
     decoys,
     lightPoints,
+    eventAnchors,
   };
 }

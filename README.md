@@ -18,6 +18,8 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
   - **Reações Ao Vivo:** Barra rápida de emojis (`😂`, `😱`, `🥶`, `👀`, `🎄`, `🔥`) com rate-limit de `1.5s` flutuando na tela para todos.
 - **Apagão de Natal (`blackoutSeconds`):** Nos últimos `N` segundos da fase `SEEKING` (padrão `15s`, customizável até `60s` ou `0` para desativar), o mapa escurece com lanterna suave e pontos de luz cintilantes calculados dinamicamente para os objetos daquela rodada.
 - **Música de Natal Independente & SFX Web Audio:** Player discreto no Header com `3` faixas natalinas (`preload="none"` para não baixar áudio antes do play + fallback automático em Web Audio API) separado dos efeitos sonoros.
+- **Pódio Final Animado (`PODIUM`):** Ao concluir partidas com limite de rodadas (ou encerrar uma sessão livre), o anfitrião revela um pódio estilo Kahoot sincronizado com rufar de tambores, subida progressiva de 3º/2º/1º lugar, holofote dourado, troféu giratório e chuva contínua de confetes.
+- **Eventos Dinâmicos & Easter Eggs (`MAP_EVENT`):** Durante a fase `SEEKING`, sorteios sincronizados no servidor disparam aparições natalinas e memes pelos 3 mapas (*Papai Noel no trenó*, *queda na chaminé apagando a lareira*, *Mariah e MC Teteu descongelando com áudio abafado estilo fundo de poço e ducking de trilha*, *caminhão iluminado*, *urso polar*, *Esqueceram de Mim na janela*, *Grinch espreitando*, *fumaça na locomotiva* e *balões de fala em sósias*) sem bloquear cliques.
 - **Responsivo para Desktop & Mobile (`360px`+):** Suporte a gestos touch (pinça, arraste e tap sem falsos cliques), gaveta retrátil de alvos no mobile e botões com área mínima de toque de `44x44px`.
 
 ---
@@ -203,14 +205,15 @@ santaseek/
 ├── shared/
 │   └── types.ts               # Tipos, constantes e mensagens compartilhadas
 ├── public/
-│   ├── audio/                 # Faixas natalinas e SFX em .mp3 (carregadas sob demanda)
+│   ├── audio/                 # Faixas natalinas, SFX e easter-eggs em .mp3 (carregadas sob demanda)
 │   ├── effects/               # Texturas da nevasca (/effects/blizzard-cloud.webp / .png)
+│   ├── events/                # Sprites dos eventos animados e troféu do Pódio Final
 │   ├── maps/
 │   │   ├── bases/             # Fundos base 16:9 (village, workshop, polar-station)
 │   │   └── objects/           # Sprites modulares recortados por cenário
 │   └── props/                 # 12 props natalinos em SVG vetorial (base para até 132 sósias)
 ├── src/
-│   ├── components/            # Telas e overlays (Home, Lobby, InteractiveMap, Hiding, Seeking, Results, MusicPopover, FloatingReactions)
+│   ├── components/            # Telas e overlays (Home, Lobby, InteractiveMap, MapEventsLayer, Hiding, Seeking, Results, PodiumPhase, MusicPopover, FloatingReactions)
 │   ├── data/                  # Catálogo extensível de mapas (maps.ts) e props (props.ts)
 │   ├── hooks/                 # useRoomConnection.ts, useCountdown.ts e useProceduralMap.ts
 │   ├── i18n/                  # Dicionário PT-BR / EN e contexto React

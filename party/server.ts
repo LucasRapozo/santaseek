@@ -12,6 +12,8 @@ import {
   type ClientMessage,
   type HealthResponse,
   type JoinIntent,
+  type MapEventKind,
+  type MapEventPayload,
   type PlayerPublic,
   type PropPlacement,
   type ReactionEmoji,
@@ -70,6 +72,7 @@ export class SantaSeekServer extends Server<Env> {
   private hostTransferTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private lobbyCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private blizzardCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private mapEventTimers: ReturnType<typeof setTimeout>[] = [];
   private emptyRoomCleanupTimer: ReturnType<typeof setTimeout> | null = null;
   private phaseTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -97,6 +100,44 @@ export class SantaSeekServer extends Server<Env> {
     "christmas-village": 16 / 9,
     "santa-workshop": 16 / 9,
     "polar-station": 16 / 9,
+  };
+
+  private static readonly MAP_EVENT_DURATIONS_MS: Record<MapEventKind, number> = {
+    santa_sleigh: 7200,
+    santa_chimney: 6600,
+    frozen_mariah: 5400,
+    frozen_teteu: 5200,
+    holiday_truck: 8000,
+    polar_bear: 5600,
+    home_alone: 3600,
+    grinch_steal: 5600,
+    train_steam: 4600,
+    decoy_speech: 3400,
+  };
+
+  private static readonly MEME_EVENT_WEIGHTS: Record<
+    string,
+    Array<{ kind: MapEventKind; weight: number }>
+  > = {
+    "christmas-village": [
+      { kind: "frozen_mariah", weight: 3 },
+      { kind: "frozen_teteu", weight: 3 },
+      { kind: "holiday_truck", weight: 2 },
+      { kind: "polar_bear", weight: 2 },
+      { kind: "home_alone", weight: 2 },
+      { kind: "decoy_speech", weight: 2 },
+    ],
+    "santa-workshop": [
+      { kind: "grinch_steal", weight: 4 },
+      { kind: "decoy_speech", weight: 2 },
+    ],
+    "polar-station": [
+      { kind: "frozen_mariah", weight: 3 },
+      { kind: "frozen_teteu", weight: 3 },
+      { kind: "polar_bear", weight: 2 },
+      { kind: "train_steam", weight: 2 },
+      { kind: "decoy_speech", weight: 2 },
+    ],
   };
 
   private static generateMapSeed(): number {
@@ -970,6 +1011,7 @@ export class SantaSeekServer extends Server<Env> {
 
     this.clearPhaseTimers();
     this.clearBlizzardTimers();
+    this.clearMapEventTimers();
 
     const now = Date.now();
     this.phase = "PODIUM";
@@ -1017,6 +1059,7 @@ export class SantaSeekServer extends Server<Env> {
 
     this.clearPhaseTimers();
     this.clearBlizzardTimers();
+    this.clearMapEventTimers();
 
     if (shouldResetMatch) {
       for (const p of this.players.values()) {
@@ -1111,6 +1154,7 @@ export class SantaSeekServer extends Server<Env> {
   private startNewRound(): void {
     this.clearPhaseTimers();
     this.clearBlizzardTimers();
+    this.clearMapEventTimers();
 
     const connected = this.getConnectedPlayers();
     if (connected.length < GAME_CONSTANTS.MIN_PLAYERS_TO_START) {
@@ -1153,6 +1197,7 @@ export class SantaSeekServer extends Server<Env> {
 
   private transitionToSeeking(): void {
     this.clearPhaseTimers();
+    this.clearMapEventTimers();
 
     const now = Date.now();
     this.phase = "SEEKING";
@@ -1161,6 +1206,7 @@ export class SantaSeekServer extends Server<Env> {
     this.seekerCooldownUntil = 0;
 
     this.schedulePhaseEnd(this.phaseEndsAt);
+    this.scheduleSeekingMapEvents(now);
     this.broadcastState();
   }
 
@@ -1170,6 +1216,7 @@ export class SantaSeekServer extends Server<Env> {
   ): void {
     this.clearPhaseTimers();
     this.clearBlizzardTimers();
+    this.clearMapEventTimers();
     this.activeBlizzards = [];
 
     const seekingDurationMs = this.settings.seekingDuration * 1000;
@@ -1418,6 +1465,94 @@ export class SantaSeekServer extends Server<Env> {
     this.blizzardCleanupTimers.clear();
   }
 
+  private clearMapEventTimers(): void {
+    for (const timer of this.mapEventTimers) {
+      clearTimeout(timer);
+    }
+    this.mapEventTimers = [];
+  }
+
+  private pickWeightedMemeEvent(mapId: string): MapEventKind | null {
+    const pool = SantaSeekServer.MEME_EVENT_WEIGHTS[mapId];
+    if (!pool || pool.length === 0) return null;
+    const totalWeight = pool.reduce((acc, item) => acc + item.weight, 0);
+    let r = Math.random() * totalWeight;
+    for (const item of pool) {
+      r -= item.weight;
+      if (r <= 0) return item.kind;
+    }
+    return pool[pool.length - 1].kind;
+  }
+
+  private scheduleSeekingMapEvents(seekingStartedAt: number): void {
+    this.clearMapEventTimers();
+    const mapId = this.settings.mapId;
+    if (!(mapId in SantaSeekServer.BUILTIN_MAP_ASPECT_RATIOS)) return;
+
+    const triggerSanta = Math.random() < 1 / 3;
+    const triggerMeme = Math.random() < 1 / 3;
+    if (!triggerSanta && !triggerMeme) return;
+
+    const seekingMs = Math.max(15000, this.settings.seekingDuration * 1000);
+    const windowStart = Math.round(seekingMs * 0.15);
+    const windowEnd = Math.round(seekingMs * 0.75);
+    const windowSpan = Math.max(1000, windowEnd - windowStart);
+
+    const santaKind: MapEventKind =
+      mapId === "santa-workshop" ? "santa_chimney" : "santa_sleigh";
+    const memeKind = triggerMeme ? this.pickWeightedMemeEvent(mapId) : null;
+
+    const scheduled: Array<{ kind: MapEventKind; delayMs: number }> = [];
+
+    if (triggerSanta && memeKind) {
+      const minGap = Math.min(8000, Math.floor(windowSpan * 0.45));
+      const halfSpan = Math.max(400, Math.floor((windowSpan - minGap) / 2));
+      const firstDelay = windowStart + Math.floor(Math.random() * halfSpan);
+      const secondDelay = clamp(
+        firstDelay + minGap + Math.floor(Math.random() * halfSpan),
+        firstDelay + minGap,
+        windowEnd
+      );
+      if (Math.random() < 0.5) {
+        scheduled.push({ kind: santaKind, delayMs: firstDelay });
+        scheduled.push({ kind: memeKind, delayMs: secondDelay });
+      } else {
+        scheduled.push({ kind: memeKind, delayMs: firstDelay });
+        scheduled.push({ kind: santaKind, delayMs: secondDelay });
+      }
+    } else if (triggerSanta) {
+      scheduled.push({
+        kind: santaKind,
+        delayMs: windowStart + Math.floor(Math.random() * windowSpan),
+      });
+    } else if (memeKind) {
+      scheduled.push({
+        kind: memeKind,
+        delayMs: windowStart + Math.floor(Math.random() * windowSpan),
+      });
+    }
+
+    const expectedRound = this.roundNumber;
+    for (const item of scheduled) {
+      const timer = setTimeout(() => {
+        if (this.phase !== "SEEKING" || this.roundNumber !== expectedRound) {
+          return;
+        }
+        const now = Math.max(Date.now(), seekingStartedAt + item.delayMs);
+        const event: MapEventPayload = {
+          id: `evt-${now}-${Math.random().toString(36).slice(2, 8)}`,
+          kind: item.kind,
+          seed: SantaSeekServer.generateMapSeed(),
+          durationMs: SantaSeekServer.MAP_EVENT_DURATIONS_MS[item.kind],
+          variantIndex: Math.floor(Math.random() * 1000),
+          startedAt: now,
+        };
+        this.broadcastMessage({ type: "MAP_EVENT", event });
+      }, item.delayMs);
+      this.mapEventTimers.push(timer);
+    }
+  }
+
   private pruneExpiredBlizzards(now = Date.now()): void {
     this.activeBlizzards = this.activeBlizzards.filter((b) => b.endsAt > now);
   }
@@ -1472,6 +1607,7 @@ export class SantaSeekServer extends Server<Env> {
   private resetRoomToUninitialized(): void {
     this.clearPhaseTimers();
     this.clearBlizzardTimers();
+    this.clearMapEventTimers();
     this.clearEmptyRoomCleanupTimer();
     for (const timer of this.hostTransferTimers.values()) {
       clearTimeout(timer);
