@@ -980,6 +980,7 @@ export function InteractiveMap({
                     mapId={map.id}
                     events={mapEvents}
                     anchors={eventAnchors}
+                    lightPoints={lightPoints}
                   />
                   </div>
                 )}

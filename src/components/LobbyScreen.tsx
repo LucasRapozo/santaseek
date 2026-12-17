@@ -446,9 +446,6 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
               </div>
 
               {/* Hiding Duration */}
@@ -479,9 +476,6 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
               </div>
 
               {/* Seeking Duration */}
@@ -512,9 +506,6 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
               </div>
 
               {/* Seeker Mode */}
@@ -543,9 +534,6 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
               </div>
 
               {/* Max Rounds */}
@@ -685,9 +673,11 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
+                {roomState.settings.seekerLives !== null && (
+                  <p className="mt-1.5 text-[11px] text-snow-50/60">
+                    {t("lobby.livesRecoveryHint")}
+                  </p>
+                )}
               </div>
 
               {/* Christmas Blackout */}
@@ -718,9 +708,6 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
               </div>
 
               {/* Decoy Density */}
@@ -754,9 +741,6 @@ export function LobbyScreen({
                     );
                   })}
                 </div>
-                <p className="mt-1.5 text-[11px] text-snow-50/60">
-                  {t("lobby.livesRecoveryHint")}
-                </p>
               </div>
             </div>
 

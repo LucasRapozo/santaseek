@@ -610,6 +610,112 @@ class SoundEngine {
     this.playTone(380, 720, 0.08, "sine", 0.06, 0);
   }
 
+  private playFilteredNoiseBurst(
+    filterType: BiquadFilterType,
+    frequency: number,
+    q: number,
+    durationSec: number,
+    volume: number,
+    delaySec = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const start = ctx.currentTime + delaySec;
+    const size = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+    const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < size; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.28));
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(frequency, start);
+    filter.Q.setValueAtTime(q, start);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.0001, volume), start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(start);
+    noise.stop(start + durationSec + 0.02);
+  }
+
+  private playBlackoutFireworks(): void {
+    const bursts = [0, 0.78, 1.56];
+    bursts.forEach((base, idx) => {
+      // Rising whistle followed by crackle burst & sparkle glints
+      this.playTone(420 + idx * 45, 1480, 0.2, "sine", 0.032, base);
+      this.playFilteredNoiseBurst(
+        "bandpass",
+        1050 + idx * 140,
+        1.2,
+        0.3,
+        0.13,
+        base + 0.19
+      );
+      this.playTone(130, 48, 0.14, "triangle", 0.085, base + 0.19);
+      [1950, 2420, 2890].forEach((freq, glintIdx) => {
+        this.playTone(
+          freq,
+          freq * 0.94,
+          0.09,
+          "sine",
+          0.028,
+          base + 0.23 + glintIdx * 0.055
+        );
+      });
+    });
+  }
+
+  private playBlackoutLightsParty(): void {
+    this.playFilteredNoiseBurst("highpass", 2600, 1.0, 0.075, 0.08, 0);
+    const notes = [
+      523.25, 659.25, 783.99, 1046.5, 880, 1174.66, 1318.5, 1046.5, 1318.5,
+      1567.98,
+    ];
+    notes.forEach((freq, idx) => {
+      const delay = 0.06 + idx * 0.09;
+      this.playTone(freq, freq, 0.13, "triangle", 0.05, delay);
+      this.playTone(freq * 2, freq * 2, 0.1, "sine", 0.025, delay);
+    });
+  }
+
+  private playBlackoutShootingStars(): void {
+    const waveA = [1046.5, 1318.5, 1567.98, 1975.53, 2349.32, 2637.02];
+    waveA.forEach((freq, idx) => {
+      const delay = idx * 0.095;
+      this.playTone(freq, freq * 1.01, 0.34, "sine", 0.045, delay);
+      this.playTone(freq * 0.5, freq * 0.5, 0.26, "triangle", 0.025, delay);
+    });
+    const waveB = [1174.66, 1479.98, 1760, 2217.46, 2637.02];
+    waveB.forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.01, 0.34, "sine", 0.038, 0.9 + idx * 0.1);
+    });
+  }
+
+  private playBlackoutGlowingEyes(): void {
+    // Soft curious owl coo + subtle double blink plinks in the dark
+    this.playTone(466.16, 392.0, 0.22, "sine", 0.055, 0.05);
+    this.playTone(440.0, 349.23, 0.28, "sine", 0.05, 0.36);
+    this.playTone(987.77, 783.99, 0.07, "sine", 0.035, 1.32);
+    this.playTone(987.77, 783.99, 0.07, "sine", 0.032, 2.62);
+  }
+
+  private playBlackoutFireflies(): void {
+    const shimmer = [880, 1174.66, 1318.5, 1760, 1567.98, 2093, 1396.91, 1975.53];
+    shimmer.forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.02, 0.28, "sine", 0.035, idx * 0.24);
+    });
+  }
+
   playMapEventSfx(kind: MapEventKind): void {
     switch (kind) {
       case "santa_sleigh":
@@ -643,6 +749,21 @@ class SoundEngine {
         break;
       case "decoy_speech":
         this.playSpeechPop();
+        break;
+      case "blackout_fireworks":
+        this.playBlackoutFireworks();
+        break;
+      case "blackout_lights_party":
+        this.playBlackoutLightsParty();
+        break;
+      case "blackout_shooting_stars":
+        this.playBlackoutShootingStars();
+        break;
+      case "blackout_glowing_eyes":
+        this.playBlackoutGlowingEyes();
+        break;
+      case "blackout_fireflies":
+        this.playBlackoutFireflies();
         break;
       default:
         break;

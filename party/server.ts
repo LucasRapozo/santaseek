@@ -113,6 +113,34 @@ export class SantaSeekServer extends Server<Env> {
     grinch_steal: 5600,
     train_steam: 4600,
     decoy_speech: 3400,
+    blackout_fireworks: 4000,
+    blackout_lights_party: 4500,
+    blackout_shooting_stars: 4000,
+    blackout_glowing_eyes: 4000,
+    blackout_fireflies: 5000,
+  };
+
+  private static readonly BLACKOUT_EVENT_POOLS: Record<string, MapEventKind[]> = {
+    "christmas-village": [
+      "blackout_fireworks",
+      "blackout_lights_party",
+      "blackout_shooting_stars",
+      "blackout_glowing_eyes",
+      "blackout_fireflies",
+    ],
+    "santa-workshop": [
+      "blackout_fireworks",
+      "blackout_lights_party",
+      "blackout_glowing_eyes",
+      "blackout_fireflies",
+    ],
+    "polar-station": [
+      "blackout_fireworks",
+      "blackout_lights_party",
+      "blackout_shooting_stars",
+      "blackout_glowing_eyes",
+      "blackout_fireflies",
+    ],
   };
 
   private static readonly MEME_EVENT_WEIGHTS: Record<
@@ -1489,48 +1517,117 @@ export class SantaSeekServer extends Server<Env> {
     const mapId = this.settings.mapId;
     if (!(mapId in SantaSeekServer.BUILTIN_MAP_ASPECT_RATIOS)) return;
 
-    const triggerSanta = Math.random() < 1 / 3;
-    const triggerMeme = Math.random() < 1 / 3;
-    if (!triggerSanta && !triggerMeme) return;
-
     const seekingMs = Math.max(15000, this.settings.seekingDuration * 1000);
-    const windowStart = Math.round(seekingMs * 0.15);
-    const windowEnd = Math.round(seekingMs * 0.75);
-    const windowSpan = Math.max(1000, windowEnd - windowStart);
-
-    const santaKind: MapEventKind =
-      mapId === "santa-workshop" ? "santa_chimney" : "santa_sleigh";
-    const memeKind = triggerMeme ? this.pickWeightedMemeEvent(mapId) : null;
-
+    const blackoutMs = Math.min(
+      seekingMs,
+      Math.max(0, this.settings.blackoutSeconds) * 1000
+    );
     const scheduled: Array<{ kind: MapEventKind; delayMs: number }> = [];
 
-    if (triggerSanta && memeKind) {
-      const minGap = Math.min(8000, Math.floor(windowSpan * 0.45));
-      const halfSpan = Math.max(400, Math.floor((windowSpan - minGap) / 2));
-      const firstDelay = windowStart + Math.floor(Math.random() * halfSpan);
-      const secondDelay = clamp(
-        firstDelay + minGap + Math.floor(Math.random() * halfSpan),
-        firstDelay + minGap,
-        windowEnd
-      );
-      if (Math.random() < 0.5) {
-        scheduled.push({ kind: santaKind, delayMs: firstDelay });
-        scheduled.push({ kind: memeKind, delayMs: secondDelay });
-      } else {
-        scheduled.push({ kind: memeKind, delayMs: firstDelay });
-        scheduled.push({ kind: santaKind, delayMs: secondDelay });
+    // Categories 1 & 2 (Santa + Memes): strictly finish BEFORE blackout begins
+    const lightWindowEnd = seekingMs - blackoutMs - 1500;
+    if (lightWindowEnd > 4000) {
+      const triggerSanta = Math.random() < 1 / 3;
+      const triggerMeme = Math.random() < 1 / 3;
+
+      const santaKind: MapEventKind =
+        mapId === "santa-workshop" ? "santa_chimney" : "santa_sleigh";
+      const memeKind = triggerMeme ? this.pickWeightedMemeEvent(mapId) : null;
+
+      const candidates: MapEventKind[] = [];
+      if (triggerSanta) candidates.push(santaKind);
+      if (memeKind) candidates.push(memeKind);
+      if (candidates.length === 2 && Math.random() < 0.5) {
+        candidates.reverse();
       }
-    } else if (triggerSanta) {
-      scheduled.push({
-        kind: santaKind,
-        delayMs: windowStart + Math.floor(Math.random() * windowSpan),
-      });
-    } else if (memeKind) {
-      scheduled.push({
-        kind: memeKind,
-        delayMs: windowStart + Math.floor(Math.random() * windowSpan),
-      });
+
+      const minStart = Math.max(2000, Math.round(lightWindowEnd * 0.15));
+      const MIN_EVENT_GAP_MS = 8000;
+
+      if (candidates.length === 2) {
+        const [firstKind, secondKind] = candidates;
+        const firstDur = SantaSeekServer.MAP_EVENT_DURATIONS_MS[firstKind];
+        const secondDur = SantaSeekServer.MAP_EVENT_DURATIONS_MS[secondKind];
+        const maxSecondStart = lightWindowEnd - secondDur;
+        const maxFirstStart = Math.min(
+          lightWindowEnd - firstDur,
+          maxSecondStart - MIN_EVENT_GAP_MS
+        );
+
+        if (maxFirstStart >= minStart) {
+          const firstUpper =
+            minStart + Math.floor((maxFirstStart - minStart) * 0.55);
+          const firstDelay =
+            minStart +
+            Math.floor(Math.random() * Math.max(1, firstUpper - minStart + 1));
+          const secondMin = firstDelay + MIN_EVENT_GAP_MS;
+          const secondDelay = clamp(
+            secondMin +
+              Math.floor(
+                Math.random() * Math.max(1, maxSecondStart - secondMin + 1)
+              ),
+            secondMin,
+            maxSecondStart
+          );
+          scheduled.push({ kind: firstKind, delayMs: firstDelay });
+          scheduled.push({ kind: secondKind, delayMs: secondDelay });
+        } else {
+          // Light window cannot comfortably fit 2 spaced events; pick 1 that fits.
+          for (const candidate of candidates) {
+            const dur = SantaSeekServer.MAP_EVENT_DURATIONS_MS[candidate];
+            const maxSingleStart = lightWindowEnd - dur;
+            if (maxSingleStart >= minStart) {
+              const delayMs =
+                minStart +
+                Math.floor(
+                  Math.random() * Math.max(1, maxSingleStart - minStart + 1)
+                );
+              scheduled.push({ kind: candidate, delayMs });
+              break;
+            }
+          }
+        }
+      } else if (candidates.length === 1) {
+        const kind = candidates[0];
+        const dur = SantaSeekServer.MAP_EVENT_DURATIONS_MS[kind];
+        const maxSingleStart = lightWindowEnd - dur;
+        if (maxSingleStart >= minStart) {
+          const delayMs =
+            minStart +
+            Math.floor(
+              Math.random() * Math.max(1, maxSingleStart - minStart + 1)
+            );
+          scheduled.push({ kind, delayMs });
+        }
+      }
     }
+
+    // Category 3 (Exclusive Luminous Blackout Event): 40% chance when blackout >= 10s
+    if (
+      this.settings.blackoutSeconds >= 10 &&
+      blackoutMs >= 10000 &&
+      Math.random() < 0.4
+    ) {
+      const blackoutPool = SantaSeekServer.BLACKOUT_EVENT_POOLS[mapId];
+      const blackoutStartMs = seekingMs - blackoutMs;
+      const minBlackoutTrigger = blackoutStartMs + 1500;
+      const maxBlackoutTrigger = seekingMs - 4000;
+
+      if (
+        blackoutPool &&
+        blackoutPool.length > 0 &&
+        maxBlackoutTrigger >= minBlackoutTrigger
+      ) {
+        const kind =
+          blackoutPool[Math.floor(Math.random() * blackoutPool.length)];
+        const span = maxBlackoutTrigger - minBlackoutTrigger;
+        const delayMs =
+          minBlackoutTrigger + Math.floor(Math.random() * Math.max(1, span + 1));
+        scheduled.push({ kind, delayMs });
+      }
+    }
+
+    if (scheduled.length === 0) return;
 
     const expectedRound = this.roundNumber;
     for (const item of scheduled) {

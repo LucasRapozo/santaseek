@@ -51,7 +51,12 @@ export type MapEventKind =
   | "home_alone"
   | "grinch_steal"
   | "train_steam"
-  | "decoy_speech";
+  | "decoy_speech"
+  | "blackout_fireworks"
+  | "blackout_lights_party"
+  | "blackout_shooting_stars"
+  | "blackout_glowing_eyes"
+  | "blackout_fireflies";
 
 export interface MapEventPayload {
   id: string;

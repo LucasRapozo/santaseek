@@ -1,13 +1,56 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { MapEventPayload } from "../../shared/types";
+import type { MapLightPoint } from "../data/maps";
 import { useI18n } from "../i18n/I18nContext";
-import type { MapEventAnchors } from "../utils/mapLayouts";
+import { mulberry32, type MapEventAnchors } from "../utils/mapLayouts";
 
 interface MapEventsLayerProps {
   mapId: string;
   events: MapEventPayload[];
   anchors: MapEventAnchors;
+  lightPoints: MapLightPoint[];
 }
+
+const FIREWORK_PALETTE = [
+  "#ff3b5c",
+  "#fde047",
+  "#34d399",
+  "#38bdf8",
+  "#e879f9",
+] as const;
+
+const SHOOTING_STAR_PALETTE = [
+  "#fde047",
+  "#38bdf8",
+  "#34d399",
+  "#f472b6",
+] as const;
+
+const GLOWING_EYES_PALETTE = [
+  "#fef08a",
+  "#fde047",
+  "#4ade80",
+  "#38bdf8",
+  "#fb923c",
+] as const;
+
+const FIREFLY_PALETTE = [
+  "#fde047",
+  "#a3e635",
+  "#38bdf8",
+  "#fb7185",
+] as const;
+
+const FALLBACK_PARTY_LIGHTS: MapLightPoint[] = [
+  { x: 0.16, y: 0.34, color: "#fde047", radius: 1.4 },
+  { x: 0.32, y: 0.48, color: "#ef4444", radius: 1.4 },
+  { x: 0.5, y: 0.28, color: "#38bdf8", radius: 1.4 },
+  { x: 0.68, y: 0.46, color: "#22c55e", radius: 1.4 },
+  { x: 0.84, y: 0.36, color: "#c084fc", radius: 1.4 },
+  { x: 0.24, y: 0.72, color: "#fde047", radius: 1.4 },
+  { x: 0.52, y: 0.68, color: "#ef4444", radius: 1.4 },
+  { x: 0.78, y: 0.74, color: "#38bdf8", radius: 1.4 },
+];
 
 const DECOY_SPEECHES = {
   pt: [
@@ -43,7 +86,12 @@ function GrinchSpriteImg({ className }: { className: string }) {
   );
 }
 
-export function MapEventsLayer({ mapId, events, anchors }: MapEventsLayerProps) {
+export function MapEventsLayer({
+  mapId,
+  events,
+  anchors,
+  lightPoints,
+}: MapEventsLayerProps) {
   const { locale } = useI18n();
   if (events.length === 0) return null;
 
@@ -372,6 +420,314 @@ export function MapEventsLayer({ mapId, events, anchors }: MapEventsLayerProps) 
                     className="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r border-b border-pine-950/90 bg-snow-50"
                   />
                 </div>
+              </div>
+            );
+          }
+
+          case "blackout_fireworks": {
+            const rng = mulberry32(event.seed);
+            const burstCount = 2 + (event.seed % 2);
+            const sectorStarts = [0.16, 0.42, 0.66];
+            const bursts = Array.from({ length: burstCount }, (_, bIdx) => {
+              const bx = sectorStarts[bIdx % sectorStarts.length] + rng() * 0.16;
+              const by = 0.15 + rng() * 0.36;
+              const primary =
+                FIREWORK_PALETTE[
+                  Math.floor(rng() * FIREWORK_PALETTE.length)
+                ];
+              const secondary =
+                FIREWORK_PALETTE[
+                  (FIREWORK_PALETTE.indexOf(primary) + 1 + Math.floor(rng() * 3)) %
+                    FIREWORK_PALETTE.length
+                ];
+              const delaySec = bIdx * 0.78;
+              const sparks = Array.from({ length: 12 }, (_, sIdx) => {
+                const angle = (sIdx / 12) * Math.PI * 2 + (rng() - 0.5) * 0.25;
+                const dist = 32 + rng() * 28;
+                return {
+                  dx: `${Math.round(Math.cos(angle) * dist)}px`,
+                  dy: `${Math.round(Math.sin(angle) * dist)}px`,
+                  color: sIdx % 2 === 0 ? primary : secondary,
+                };
+              });
+              return { bx, by, primary, secondary, delaySec, sparks };
+            });
+
+            return (
+              <div
+                key={event.id}
+                className="pointer-events-none select-none absolute inset-0"
+              >
+                {bursts.map((burst, bIdx) => (
+                  <div
+                    key={bIdx}
+                    style={{
+                      left: `${burst.bx * 100}%`,
+                      top: `${burst.by * 100}%`,
+                    }}
+                    className="pointer-events-none select-none absolute"
+                  >
+                    {/* Brief ~0.28s luminous micro-flash around each burst */}
+                    <div
+                      style={{
+                        width: "160px",
+                        height: "160px",
+                        animationDelay: `${burst.delaySec + 0.16}s`,
+                        background: `radial-gradient(circle, ${burst.primary}aa 0%, ${burst.secondary}44 45%, transparent 72%)`,
+                      }}
+                      className="event-fw-flash pointer-events-none select-none absolute rounded-full"
+                    />
+                    {burst.sparks.map((spark, sIdx) => (
+                      <span
+                        key={sIdx}
+                        style={
+                          {
+                            backgroundColor: spark.color,
+                            boxShadow: `0 0 8px 2px ${spark.color}`,
+                            animationDelay: `${burst.delaySec + 0.18}s`,
+                            "--fw-dx": spark.dx,
+                            "--fw-dy": spark.dy,
+                          } as CSSProperties
+                        }
+                        className="event-fw-spark pointer-events-none select-none absolute h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          case "blackout_lights_party": {
+            const points =
+              lightPoints.length > 0 ? lightPoints : FALLBACK_PARTY_LIGHTS;
+
+            return (
+              <div
+                key={event.id}
+                className="event-party-envelope pointer-events-none select-none absolute inset-0"
+              >
+                {points.map((lp, idx) => {
+                  const sizePct = Math.max(2.1, (lp.radius ?? 1.25) * 2.15);
+                  const phaseDelay = `-${(idx % 5) * 0.21}s`;
+                  return (
+                    <span
+                      key={`${lp.x}-${lp.y}-${idx}`}
+                      style={{
+                        left: `${lp.x * 100}%`,
+                        top: `${lp.y * 100}%`,
+                        width: `${sizePct}%`,
+                        aspectRatio: "1 / 1",
+                        transform: "translate(-50%, -50%)",
+                      }}
+                      className="pointer-events-none select-none absolute flex items-center justify-center"
+                    >
+                      <span
+                        style={{ animationDelay: phaseDelay }}
+                        className="event-lights-party-neon pointer-events-none select-none block h-[42%] w-[42%] rounded-full"
+                      />
+                    </span>
+                  );
+                })}
+              </div>
+            );
+          }
+
+          case "blackout_shooting_stars": {
+            const rng = mulberry32(event.seed);
+            const starCount = 3 + (event.seed % 2);
+            const stars = Array.from({ length: starCount }, (_, idx) => {
+              const fromLeft = idx % 2 === 0;
+              const startX = fromLeft
+                ? 0.08 + rng() * 0.38
+                : 0.54 + rng() * 0.36;
+              const startY = 0.05 + rng() * 0.16;
+              const angleDeg = fromLeft
+                ? 18 + rng() * 14
+                : 148 + rng() * 14;
+              const rad = (angleDeg * Math.PI) / 180;
+              const travel = 175 + rng() * 75;
+              const color =
+                SHOOTING_STAR_PALETTE[idx % SHOOTING_STAR_PALETTE.length];
+              return {
+                startX,
+                startY,
+                dx: `${Math.round(Math.cos(rad) * travel)}px`,
+                dy: `${Math.round(Math.sin(rad) * travel)}px`,
+                angle: `${Math.round(angleDeg)}deg`,
+                color,
+                delaySec: idx * 0.65,
+              };
+            });
+
+            return (
+              <div
+                key={event.id}
+                className="pointer-events-none select-none absolute inset-0"
+              >
+                {stars.map((star, idx) => (
+                  <div
+                    key={idx}
+                    style={
+                      {
+                        left: `${star.startX * 100}%`,
+                        top: `${star.startY * 100}%`,
+                        width: "8.5%",
+                        height: "3px",
+                        animationDelay: `${star.delaySec}s`,
+                        "--star-dx": star.dx,
+                        "--star-dy": star.dy,
+                        "--star-angle": star.angle,
+                      } as CSSProperties
+                    }
+                    className="event-shooting-star pointer-events-none select-none absolute flex items-center"
+                  >
+                    <div
+                      style={{
+                        background: `linear-gradient(90deg, transparent 0%, ${star.color} 72%, #ffffff 100%)`,
+                        filter: `drop-shadow(0 0 8px ${star.color})`,
+                      }}
+                      className="h-full w-full rounded-full"
+                    />
+                    <span
+                      style={{
+                        boxShadow: `0 0 10px 3px ${star.color}`,
+                      }}
+                      className="-ml-1 h-2 w-2 shrink-0 rounded-full bg-white"
+                    />
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          case "blackout_glowing_eyes": {
+            // Strictly read from generated map decoys — never player placements
+            if (anchors.decoySpots.length === 0) return null;
+            const rng = mulberry32(event.seed);
+            const targetCount = Math.min(
+              anchors.decoySpots.length,
+              3 + (event.seed % 2)
+            );
+            const chosenIndices = new Set<number>();
+            let safety = 0;
+            while (chosenIndices.size < targetCount && safety < 40) {
+              safety += 1;
+              chosenIndices.add(Math.floor(rng() * anchors.decoySpots.length));
+            }
+            const eyePairs = Array.from(chosenIndices).map((spotIdx, i) => {
+              const spot = anchors.decoySpots[spotIdx];
+              const color =
+                GLOWING_EYES_PALETTE[
+                  (event.variantIndex + i) % GLOWING_EYES_PALETTE.length
+                ];
+              return { spot, color, delaySec: i * 0.14 };
+            });
+
+            return (
+              <div
+                key={event.id}
+                className="pointer-events-none select-none absolute inset-0"
+              >
+                {eyePairs.map((pair, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      left: `${pair.spot.x * 100}%`,
+                      top: `${Math.max(4, (pair.spot.y - 0.005) * 100)}%`,
+                    }}
+                    className="event-glowing-eyes-fade pointer-events-none select-none absolute"
+                  >
+                    <div
+                      style={{ animationDelay: `${pair.delaySec}s` }}
+                      className="event-glowing-eyes-blink pointer-events-none select-none flex items-center gap-[3px]"
+                    >
+                      <span
+                        style={{
+                          backgroundColor: pair.color,
+                          boxShadow: `0 0 8px 2px ${pair.color}`,
+                        }}
+                        className="h-[5px] w-[5px] rounded-full sm:h-[6px] sm:w-[6px]"
+                      />
+                      <span
+                        style={{
+                          backgroundColor: pair.color,
+                          boxShadow: `0 0 8px 2px ${pair.color}`,
+                        }}
+                        className="h-[5px] w-[5px] rounded-full sm:h-[6px] sm:w-[6px]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+
+          case "blackout_fireflies": {
+            const rng = mulberry32(event.seed);
+            const fireflies = Array.from({ length: 16 }, (_, idx) => {
+              const x = 0.06 + rng() * 0.88;
+              const y = 0.16 + rng() * 0.76;
+              const color = FIREFLY_PALETTE[idx % FIREFLY_PALETTE.length];
+              const drift = () => `${Math.round((rng() - 0.5) * 68)}px`;
+              return {
+                x,
+                y,
+                color,
+                delaySec: rng() * 0.45,
+                pulseDelaySec: rng() * 1.1,
+                x1: drift(),
+                y1: drift(),
+                x2: drift(),
+                y2: drift(),
+                x3: drift(),
+                y3: drift(),
+              };
+            });
+
+            return (
+              <div
+                key={event.id}
+                className="pointer-events-none select-none absolute inset-0"
+              >
+                {fireflies.map((ff, idx) => (
+                  <div
+                    key={idx}
+                    style={
+                      {
+                        left: `${ff.x * 100}%`,
+                        top: `${ff.y * 100}%`,
+                        animationDelay: `${ff.delaySec}s`,
+                        "--ff-x1": ff.x1,
+                        "--ff-y1": ff.y1,
+                        "--ff-x2": ff.x2,
+                        "--ff-y2": ff.y2,
+                        "--ff-x3": ff.x3,
+                        "--ff-y3": ff.y3,
+                      } as CSSProperties
+                    }
+                    className="event-firefly-drift pointer-events-none select-none absolute"
+                  >
+                    <span
+                      style={{ animationDelay: `${ff.pulseDelaySec}s` }}
+                      className="event-firefly-pulse pointer-events-none select-none relative flex items-center justify-center"
+                    >
+                      <span
+                        style={{
+                          background: `radial-gradient(circle, ${ff.color}aa 0%, transparent 72%)`,
+                        }}
+                        className="absolute h-5 w-5 rounded-full"
+                      />
+                      <span
+                        style={{
+                          backgroundColor: ff.color,
+                          boxShadow: `0 0 8px 2px ${ff.color}`,
+                        }}
+                        className="relative h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2"
+                      />
+                    </span>
+                  </div>
+                ))}
               </div>
             );
           }

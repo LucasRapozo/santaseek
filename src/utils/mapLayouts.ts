@@ -588,7 +588,7 @@ const VILLAGE_LAYOUTS: MapLayoutTemplate[] = [
 const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
   // 0: Twin Conveyor Production Hall
   {
-    ground: [{ type: "rug", x: 0.5, y: 0.63, scale: 1.15 }],
+    ground: [{ type: "rug", x: 0.5, y: 0.66, scale: 1.15 }],
     objects: [
       { type: "shelf", x: 0.14, y: 0.31, scale: 0.96 },
       { type: "shelf", x: 0.3, y: 0.31, scale: 0.94 },
@@ -603,8 +603,8 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "crate", x: 0.36, y: 0.84 },
       { type: "crate", x: 0.65, y: 0.84 },
       { type: "crate", x: 0.92, y: 0.64 },
-      { type: "crate", x: 0.39, y: 0.43, scale: 0.9 },
-      { type: "crate", x: 0.61, y: 0.43, scale: 0.9 },
+      { type: "crate", x: 0.39, y: 0.45, scale: 0.9 },
+      { type: "crate", x: 0.61, y: 0.45, scale: 0.9 },
     ],
   },
   // 1: Central Gift Wrapping Assembly
@@ -616,7 +616,7 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
     objects: [
       { type: "shelf", x: 0.16, y: 0.31, scale: 0.98 },
       { type: "shelf", x: 0.84, y: 0.31, scale: 0.98 },
-      { type: "conveyor", x: 0.5, y: 0.47, scale: 1.05 },
+      { type: "conveyor", x: 0.5, y: 0.5, scale: 1.05 },
       { type: "workbench", x: 0.16, y: 0.53, scale: 0.98 },
       { type: "workbench", x: 0.84, y: 0.53, scale: 0.98 },
       { type: "wrapping-desk", x: 0.28, y: 0.84, scale: 1.05 },
@@ -624,8 +624,8 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "crate", x: 0.5, y: 0.69, scale: 1.05 },
       { type: "crate", x: 0.09, y: 0.88, scale: 1.05 },
       { type: "crate", x: 0.91, y: 0.88, scale: 1.05 },
-      { type: "crate", x: 0.34, y: 0.36, scale: 0.9 },
-      { type: "crate", x: 0.66, y: 0.36, scale: 0.9 },
+      { type: "crate", x: 0.34, y: 0.41, scale: 0.9 },
+      { type: "crate", x: 0.66, y: 0.41, scale: 0.9 },
       { type: "crate", x: 0.5, y: 0.9, scale: 1.04 },
     ],
   },
@@ -634,7 +634,7 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
     ground: [{ type: "rug", x: 0.5, y: 0.84, scale: 1.08 }],
     objects: [
       { type: "shelf", x: 0.14, y: 0.31, scale: 0.95 },
-      { type: "shelf", x: 0.31, y: 0.31, scale: 0.95 },
+      { type: "shelf", x: 0.3, y: 0.31, scale: 0.95 },
       { type: "shelf", x: 0.72, y: 0.31, scale: 0.98 },
       { type: "workbench", x: 0.17, y: 0.53, scale: 1.0 },
       { type: "workbench", x: 0.38, y: 0.57, scale: 1.0 },
@@ -642,7 +642,7 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "conveyor", x: 0.77, y: 0.48, scale: 1.02 },
       { type: "wrapping-desk", x: 0.66, y: 0.74, scale: 1.02 },
       { type: "wrapping-desk", x: 0.86, y: 0.79, scale: 1.05 },
-      { type: "crate", x: 0.52, y: 0.41, scale: 0.92 },
+      { type: "crate", x: 0.52, y: 0.45, scale: 0.92 },
       { type: "crate", x: 0.53, y: 0.64 },
       { type: "crate", x: 0.37, y: 0.89 },
       { type: "crate", x: 0.68, y: 0.92 },
@@ -651,7 +651,7 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
   },
   // 3: Shipping Crates Yard
   {
-    ground: [{ type: "rug", x: 0.5, y: 0.49, scale: 1.04 }],
+    ground: [{ type: "rug", x: 0.5, y: 0.61, scale: 1.04 }],
     objects: [
       { type: "shelf", x: 0.15, y: 0.31, scale: 0.96 },
       { type: "shelf", x: 0.85, y: 0.31, scale: 0.96 },
@@ -662,8 +662,8 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "crate", x: 0.24, y: 0.86, scale: 1.05 },
       { type: "crate", x: 0.76, y: 0.86, scale: 1.05 },
       { type: "crate", x: 0.88, y: 0.82, scale: 1.08 },
-      { type: "crate", x: 0.32, y: 0.37, scale: 0.92 },
-      { type: "crate", x: 0.68, y: 0.37, scale: 0.92 },
+      { type: "crate", x: 0.32, y: 0.41, scale: 0.92 },
+      { type: "crate", x: 0.68, y: 0.41, scale: 0.92 },
       { type: "crate", x: 0.45, y: 0.91, scale: 1.04 },
       { type: "crate", x: 0.56, y: 0.91, scale: 1.04 },
     ],
@@ -680,8 +680,8 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "workbench", x: 0.84, y: 0.74, scale: 1.04 },
       { type: "wrapping-desk", x: 0.39, y: 0.88, scale: 1.06 },
       { type: "workbench", x: 0.62, y: 0.88, scale: 1.04 },
-      { type: "crate", x: 0.33, y: 0.36, scale: 0.9 },
-      { type: "crate", x: 0.67, y: 0.36, scale: 0.9 },
+      { type: "crate", x: 0.33, y: 0.41, scale: 0.9 },
+      { type: "crate", x: 0.67, y: 0.41, scale: 0.9 },
       { type: "crate", x: 0.5, y: 0.52 },
       { type: "crate", x: 0.25, y: 0.92 },
       { type: "crate", x: 0.76, y: 0.92 },
@@ -691,12 +691,12 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
   {
     ground: [
       { type: "rug", x: 0.33, y: 0.75, scale: 0.9 },
-      { type: "rug", x: 0.7, y: 0.52, scale: 0.9 },
+      { type: "rug", x: 0.7, y: 0.56, scale: 0.9 },
     ],
     objects: [
       { type: "shelf", x: 0.15, y: 0.31, scale: 0.95 },
-      { type: "shelf", x: 0.31, y: 0.31, scale: 0.95 },
-      { type: "shelf", x: 0.69, y: 0.31, scale: 0.95 },
+      { type: "shelf", x: 0.3, y: 0.31, scale: 0.95 },
+      { type: "shelf", x: 0.7, y: 0.31, scale: 0.95 },
       { type: "shelf", x: 0.85, y: 0.31, scale: 0.95 },
       { type: "workbench", x: 0.17, y: 0.53, scale: 1.0 },
       { type: "workbench", x: 0.45, y: 0.52, scale: 0.98 },
@@ -707,7 +707,7 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "crate", x: 0.41, y: 0.84, scale: 1.04 },
       { type: "crate", x: 0.5, y: 0.72 },
       { type: "crate", x: 0.91, y: 0.78 },
-      { type: "crate", x: 0.59, y: 0.41, scale: 0.9 },
+      { type: "crate", x: 0.59, y: 0.45, scale: 0.9 },
     ],
   },
   // 6: Express Conveyor Centerpiece
@@ -724,14 +724,14 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "workbench", x: 0.63, y: 0.87, scale: 1.04 },
       { type: "crate", x: 0.1, y: 0.52 },
       { type: "crate", x: 0.9, y: 0.52 },
-      { type: "crate", x: 0.5, y: 0.39, scale: 0.9 },
+      { type: "crate", x: 0.5, y: 0.45, scale: 0.9 },
       { type: "crate", x: 0.24, y: 0.92 },
       { type: "crate", x: 0.76, y: 0.92 },
     ],
   },
   // 7: Cozy Hearth Corner
   {
-    ground: [{ type: "rug", x: 0.5, y: 0.47, scale: 1.06 }],
+    ground: [{ type: "rug", x: 0.5, y: 0.62, scale: 1.04 }],
     objects: [
       { type: "shelf", x: 0.14, y: 0.31, scale: 0.96 },
       { type: "shelf", x: 0.3, y: 0.31, scale: 0.92 },
@@ -764,8 +764,8 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "crate", x: 0.52, y: 0.9 },
       { type: "crate", x: 0.92, y: 0.66 },
       { type: "crate", x: 0.08, y: 0.64 },
-      { type: "crate", x: 0.4, y: 0.38, scale: 0.9 },
-      { type: "crate", x: 0.61, y: 0.38, scale: 0.9 },
+      { type: "crate", x: 0.4, y: 0.44, scale: 0.9 },
+      { type: "crate", x: 0.61, y: 0.44, scale: 0.9 },
     ],
   },
   // 9: Toymakers Galore
@@ -781,7 +781,7 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
       { type: "wrapping-desk", x: 0.17, y: 0.83, scale: 1.05 },
       { type: "workbench", x: 0.47, y: 0.84, scale: 1.05 },
       { type: "wrapping-desk", x: 0.81, y: 0.83, scale: 1.05 },
-      { type: "crate", x: 0.36, y: 0.37, scale: 0.9 },
+      { type: "crate", x: 0.36, y: 0.41, scale: 0.9 },
       { type: "crate", x: 0.08, y: 0.68 },
       { type: "crate", x: 0.34, y: 0.7 },
       { type: "crate", x: 0.64, y: 0.71 },
@@ -1373,9 +1373,32 @@ export function generateScenePlan(
     const jy = (rng() - 0.5) * (slot.jitterY ?? 0.025);
     const scale = (slot.scale ?? 1) * (0.96 + rng() * 0.08);
     const flipX = slot.flipX ?? rng() < 0.45;
-    groundObjects.push(
-      buildPlacedObject(spec, slot.x + jx, slot.y + jy, scale, flipX, 0)
+    let placed = buildPlacedObject(
+      spec,
+      slot.x + jx,
+      slot.y + jy,
+      scale,
+      flipX,
+      0
     );
+    if (mapId === "santa-workshop" && spec.id === "rug") {
+      const overlapsFireplaceX =
+        placed.x + placed.width / 2 > 0.38 &&
+        placed.x - placed.width / 2 < 0.62;
+      const minTopY = overlapsFireplaceX ? 0.34 : 0.305;
+      const minBottomY = minTopY + placed.height;
+      if (placed.bottomY < minBottomY) {
+        placed = buildPlacedObject(
+          spec,
+          placed.x,
+          Math.min(0.97, minBottomY),
+          scale,
+          flipX,
+          0
+        );
+      }
+    }
+    groundObjects.push(placed);
   }
 
   const sceneObjects: PlacedSceneObject[] = [];
@@ -1412,6 +1435,24 @@ export function generateScenePlan(
     const scale = (slot.scale ?? 1) * (0.94 + rng() * 0.12);
     const flipX = slot.flipX ?? rng() < 0.5;
 
+    const clampWorkshopCandidate = (
+      candidate: PlacedSceneObject
+    ): PlacedSceneObject => {
+      if (mapId !== "santa-workshop" || spec.id === "shelf") {
+        return candidate;
+      }
+      const overlapsFireplaceX =
+        candidate.x + candidate.width / 2 > 0.38 &&
+        candidate.x - candidate.width / 2 < 0.62;
+      const minTopY = overlapsFireplaceX ? 0.315 : 0.285;
+      const safeBottomY = Math.min(
+        maxY,
+        Math.max(candidate.bottomY, minTopY + candidate.height)
+      );
+      if (safeBottomY === candidate.bottomY) return candidate;
+      return buildPlacedObject(spec, candidate.x, safeBottomY, scale, flipX, 0);
+    };
+
     let chosen: PlacedSceneObject | null = null;
     for (let attempt = 0; attempt < 8; attempt++) {
       const candidateX = slot.x + (rng() - 0.5) * baseJitterX;
@@ -1420,15 +1461,7 @@ export function generateScenePlan(
         minY,
         maxY
       );
-      if (
-        mapId === "santa-workshop" &&
-        spec.id === "shelf" &&
-        candidateX > 0.38 &&
-        candidateX < 0.62
-      ) {
-        continue;
-      }
-      const candidate = buildPlacedObject(
+      const rawCandidate = buildPlacedObject(
         spec,
         candidateX,
         candidateY,
@@ -1436,6 +1469,15 @@ export function generateScenePlan(
         flipX,
         0
       );
+      if (
+        mapId === "santa-workshop" &&
+        spec.id === "shelf" &&
+        rawCandidate.x + rawCandidate.width / 2 > 0.39 &&
+        rawCandidate.x - rawCandidate.width / 2 < 0.61
+      ) {
+        continue;
+      }
+      const candidate = clampWorkshopCandidate(rawCandidate);
       if (!hasObjectCollision(candidate, sceneObjects)) {
         chosen = candidate;
         break;
@@ -1443,13 +1485,15 @@ export function generateScenePlan(
     }
 
     if (!chosen) {
-      chosen = buildPlacedObject(
-        spec,
-        slot.x,
-        clamp(slot.y, minY, maxY),
-        scale,
-        flipX,
-        0
+      chosen = clampWorkshopCandidate(
+        buildPlacedObject(
+          spec,
+          slot.x,
+          clamp(slot.y, minY, maxY),
+          scale,
+          flipX,
+          0
+        )
       );
     }
     sceneObjects.push(chosen);
