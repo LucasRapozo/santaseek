@@ -1,4 +1,4 @@
-import { GAME_CONSTANTS } from "../../shared/types";
+import { GAME_CONSTANTS, type DecoyCountPerProp } from "../../shared/types";
 import type { MapLightPoint } from "../data/maps";
 import { PROPS } from "../data/props";
 import { DECOY_VARIATIONS_PER_PROP } from "./decoyGenerator";
@@ -46,8 +46,6 @@ export interface ObjectSpec {
   baseWidth: number;
   layer: "ground" | "object";
   cropTopRatio?: number;
-  opaque?: boolean;
-  shadowWidthRatio?: number;
   lightOffsets?: LightOffset[];
 }
 
@@ -113,7 +111,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 359,
       baseWidth: 0.22,
       layer: "ground",
-      opaque: false,
     },
     chalet: {
       id: "chalet",
@@ -121,8 +118,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 498,
       baseWidth: 0.135,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.88,
       lightOffsets: [
         { rx: 0.36, ry: 0.44, color: "#fde047", radius: 1.05 },
         { rx: 0.21, ry: 0.72, color: "#fde047", radius: 1.15 },
@@ -136,8 +131,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 482,
       baseWidth: 0.11,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.9,
       lightOffsets: [
         { rx: 0.23, ry: 0.46, color: "#fef08a", radius: 1.0 },
         { rx: 0.42, ry: 0.46, color: "#fef08a", radius: 1.0 },
@@ -151,8 +144,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 368 / 560,
       baseWidth: 0.08,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.75,
       lightOffsets: [
         { rx: 0.5, ry: 0.09, color: "#fbbf24", radius: 1.3 },
         { rx: 0.42, ry: 0.42, color: "#f87171", radius: 0.85 },
@@ -166,8 +157,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 450,
       baseWidth: 0.105,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.88,
     },
     lamppost: {
       id: "lamppost",
@@ -175,8 +164,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 208 / 560,
       baseWidth: 0.036,
       layer: "object",
-      opaque: false,
-      shadowWidthRatio: 0.65,
       lightOffsets: [{ rx: 0.5, ry: 0.2, color: "#fef08a", radius: 1.45 }],
     },
   },
@@ -187,7 +174,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 345,
       baseWidth: 0.22,
       layer: "ground",
-      opaque: false,
     },
     shelf: {
       id: "shelf",
@@ -195,8 +181,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 380,
       baseWidth: 0.15,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.94,
     },
     conveyor: {
       id: "conveyor",
@@ -204,8 +188,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 219,
       baseWidth: 0.21,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.94,
     },
     workbench: {
       id: "workbench",
@@ -213,8 +195,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 305,
       baseWidth: 0.135,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.9,
     },
     "wrapping-desk": {
       id: "wrapping-desk",
@@ -222,8 +202,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 434,
       baseWidth: 0.125,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.9,
     },
     crate: {
       id: "crate",
@@ -231,8 +209,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 498 / 508,
       baseWidth: 0.068,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.85,
     },
   },
   "polar-station": {
@@ -242,8 +218,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 719 / 396,
       baseWidth: 0.205,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.94,
       lightOffsets: [
         { rx: 0.82, ry: 0.37, color: "#fef08a", radius: 1.5 },
         { rx: 0.16, ry: 0.48, color: "#fbbf24", radius: 1.05 },
@@ -256,8 +230,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       baseWidth: 0.205,
       layer: "object",
       cropTopRatio: 0.095,
-      opaque: true,
-      shadowWidthRatio: 0.96,
       lightOffsets: [
         { rx: 0.2, ry: 0.5, color: "#fde047", radius: 1.05 },
         { rx: 0.4, ry: 0.5, color: "#fde047", radius: 1.05 },
@@ -271,8 +243,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 549 / 560,
       baseWidth: 0.12,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.9,
       lightOffsets: [
         { rx: 0.22, ry: 0.48, color: "#fef08a", radius: 1.05 },
         { rx: 0.52, ry: 0.52, color: "#fef08a", radius: 1.05 },
@@ -285,8 +255,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 222 / 560,
       baseWidth: 0.068,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.8,
       lightOffsets: [
         { rx: 0.5, ry: 0.28, color: "#fef08a", radius: 1.4 },
         { rx: 0.48, ry: 0.62, color: "#f87171", radius: 0.85 },
@@ -299,8 +267,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 560 / 374,
       baseWidth: 0.095,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.88,
     },
     "pine-tree": {
       id: "pine-tree",
@@ -308,8 +274,6 @@ const OBJECT_SPECS: Record<ProceduralMapId, Record<string, ObjectSpec>> = {
       aspectRatio: 375 / 560,
       baseWidth: 0.082,
       layer: "object",
-      opaque: true,
-      shadowWidthRatio: 0.75,
       lightOffsets: [
         { rx: 0.5, ry: 0.08, color: "#fbbf24", radius: 1.3 },
         { rx: 0.44, ry: 0.46, color: "#60a5fa", radius: 0.85 },
@@ -787,9 +751,8 @@ const WORKSHOP_LAYOUTS: MapLayoutTemplate[] = [
 
 /**
  * 10 distinct structural layouts for Estação do Expresso Polar.
- * Train assemblies sit accurately along the horizontal railway track at y = 0.515,
- * while kiosks, clock towers, benches and pine trees populate the platform (y >= 0.58)
- * and snowy margins outside the train span.
+ * Only locomotive and carriages sit on the railway track band [0.34..0.56];
+ * all kiosks, clock towers, benches and pine trees are kept cleanly below tracks.
  */
 const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
   // 0: 3-Car Express Arriving from Left (Facing Right)
@@ -797,17 +760,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.77, carriages: 3, facing: "right" },
     objects: [
-      { type: "kiosk", x: 0.2, y: 0.75, scale: 1.02 },
-      { type: "kiosk", x: 0.79, y: 0.77, scale: 1.02 },
-      { type: "clock-tower", x: 0.5, y: 0.73, scale: 1.02 },
-      { type: "bench", x: 0.36, y: 0.78 },
-      { type: "bench", x: 0.63, y: 0.78, flipX: true },
-      { type: "bench", x: 0.49, y: 0.91 },
-      { type: "pine-tree", x: 0.07, y: 0.71, scale: 1.04 },
-      { type: "pine-tree", x: 0.93, y: 0.71, scale: 1.04 },
-      { type: "pine-tree", x: 0.08, y: 0.93, scale: 1.1 },
-      { type: "pine-tree", x: 0.92, y: 0.93, scale: 1.1 },
-      { type: "pine-tree", x: 0.91, y: 0.5, scale: 0.92 },
+      { type: "kiosk", x: 0.2, y: 0.78, scale: 1.0 },
+      { type: "kiosk", x: 0.8, y: 0.79, scale: 1.0 },
+      { type: "clock-tower", x: 0.5, y: 0.86, scale: 1.0 },
+      { type: "bench", x: 0.36, y: 0.76 },
+      { type: "bench", x: 0.64, y: 0.76, flipX: true },
+      { type: "bench", x: 0.5, y: 0.94 },
+      { type: "pine-tree", x: 0.07, y: 0.8, scale: 0.98 },
+      { type: "pine-tree", x: 0.93, y: 0.8, scale: 0.98 },
+      { type: "pine-tree", x: 0.14, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.86, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.29, y: 0.94, scale: 1.0 },
+      { type: "pine-tree", x: 0.71, y: 0.94, scale: 1.0 },
     ],
   },
   // 1: 3-Car Express Heading Left
@@ -815,17 +779,17 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.23, carriages: 3, facing: "left" },
     objects: [
-      { type: "clock-tower", x: 0.22, y: 0.75, scale: 1.02 },
-      { type: "kiosk", x: 0.49, y: 0.76, scale: 1.04 },
-      { type: "kiosk", x: 0.79, y: 0.74, scale: 1.0 },
-      { type: "bench", x: 0.35, y: 0.86 },
-      { type: "bench", x: 0.64, y: 0.86, flipX: true },
-      { type: "pine-tree", x: 0.07, y: 0.69, scale: 1.0 },
-      { type: "pine-tree", x: 0.92, y: 0.7, scale: 1.02 },
-      { type: "pine-tree", x: 0.09, y: 0.92, scale: 1.08 },
-      { type: "pine-tree", x: 0.91, y: 0.92, scale: 1.08 },
-      { type: "pine-tree", x: 0.08, y: 0.49, scale: 0.9 },
-      { type: "pine-tree", x: 0.64, y: 0.69, scale: 0.94 },
+      { type: "clock-tower", x: 0.21, y: 0.87, scale: 1.0 },
+      { type: "kiosk", x: 0.49, y: 0.78, scale: 1.02 },
+      { type: "kiosk", x: 0.79, y: 0.77, scale: 1.0 },
+      { type: "bench", x: 0.35, y: 0.84 },
+      { type: "bench", x: 0.64, y: 0.85, flipX: true },
+      { type: "pine-tree", x: 0.07, y: 0.8, scale: 0.96 },
+      { type: "pine-tree", x: 0.93, y: 0.8, scale: 0.98 },
+      { type: "pine-tree", x: 0.1, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.9, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.37, y: 0.94, scale: 1.0 },
+      { type: "pine-tree", x: 0.56, y: 0.94, scale: 1.02 },
     ],
   },
   // 2: 2-Car Express Centered Eastbound
@@ -833,18 +797,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.7, carriages: 2, facing: "right" },
     objects: [
-      { type: "kiosk", x: 0.26, y: 0.72, scale: 1.0 },
-      { type: "clock-tower", x: 0.14, y: 0.75, scale: 1.02 },
-      { type: "clock-tower", x: 0.85, y: 0.75, scale: 1.02 },
-      { type: "kiosk", x: 0.73, y: 0.84, scale: 1.04 },
-      { type: "bench", x: 0.46, y: 0.75 },
-      { type: "bench", x: 0.52, y: 0.9, flipX: true },
-      { type: "bench", x: 0.29, y: 0.91 },
-      { type: "pine-tree", x: 0.13, y: 0.49, scale: 0.95 },
-      { type: "pine-tree", x: 0.88, y: 0.5, scale: 0.95 },
-      { type: "pine-tree", x: 0.07, y: 0.92, scale: 1.08 },
-      { type: "pine-tree", x: 0.93, y: 0.92, scale: 1.08 },
-      { type: "pine-tree", x: 0.58, y: 0.71, scale: 0.96 },
+      { type: "kiosk", x: 0.27, y: 0.78, scale: 1.0 },
+      { type: "clock-tower", x: 0.14, y: 0.87, scale: 1.0 },
+      { type: "clock-tower", x: 0.86, y: 0.87, scale: 1.0 },
+      { type: "kiosk", x: 0.73, y: 0.82, scale: 1.02 },
+      { type: "bench", x: 0.46, y: 0.73 },
+      { type: "bench", x: 0.53, y: 0.9, flipX: true },
+      { type: "bench", x: 0.31, y: 0.92 },
+      { type: "pine-tree", x: 0.07, y: 0.81, scale: 0.96 },
+      { type: "pine-tree", x: 0.93, y: 0.81, scale: 0.96 },
+      { type: "pine-tree", x: 0.09, y: 0.95, scale: 1.06 },
+      { type: "pine-tree", x: 0.91, y: 0.95, scale: 1.06 },
+      { type: "pine-tree", x: 0.62, y: 0.81, scale: 0.96 },
     ],
   },
   // 3: 2-Car Express Centered Westbound
@@ -852,17 +816,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.3, carriages: 2, facing: "left" },
     objects: [
-      { type: "kiosk", x: 0.5, y: 0.71, scale: 1.02 },
-      { type: "clock-tower", x: 0.34, y: 0.78, scale: 1.04 },
-      { type: "kiosk", x: 0.78, y: 0.8, scale: 1.04 },
-      { type: "bench", x: 0.19, y: 0.78 },
-      { type: "bench", x: 0.63, y: 0.89 },
-      { type: "bench", x: 0.45, y: 0.91, flipX: true },
-      { type: "pine-tree", x: 0.11, y: 0.5, scale: 0.92 },
-      { type: "pine-tree", x: 0.87, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.08, y: 0.91, scale: 1.06 },
-      { type: "pine-tree", x: 0.92, y: 0.91, scale: 1.06 },
-      { type: "pine-tree", x: 0.27, y: 0.93, scale: 1.02 },
+      { type: "kiosk", x: 0.51, y: 0.78, scale: 1.02 },
+      { type: "clock-tower", x: 0.35, y: 0.86, scale: 1.0 },
+      { type: "kiosk", x: 0.77, y: 0.8, scale: 1.02 },
+      { type: "bench", x: 0.2, y: 0.77 },
+      { type: "bench", x: 0.64, y: 0.88 },
+      { type: "bench", x: 0.47, y: 0.92, flipX: true },
+      { type: "pine-tree", x: 0.08, y: 0.8, scale: 0.96 },
+      { type: "pine-tree", x: 0.92, y: 0.8, scale: 0.96 },
+      { type: "pine-tree", x: 0.1, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.9, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.26, y: 0.93, scale: 1.02 },
+      { type: "pine-tree", x: 0.77, y: 0.94, scale: 1.0 },
     ],
   },
   // 4: 1-Car Short Dash Express (Lots of Plaza Space)
@@ -870,19 +835,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.6, carriages: 1, facing: "right" },
     objects: [
-      { type: "kiosk", x: 0.22, y: 0.74, scale: 1.0 },
-      { type: "clock-tower", x: 0.44, y: 0.74, scale: 1.04 },
-      { type: "kiosk", x: 0.66, y: 0.76, scale: 1.02 },
-      { type: "kiosk", x: 0.37, y: 0.9, scale: 1.06 },
+      { type: "kiosk", x: 0.22, y: 0.78, scale: 1.0 },
+      { type: "clock-tower", x: 0.44, y: 0.86, scale: 1.02 },
+      { type: "kiosk", x: 0.66, y: 0.78, scale: 1.0 },
+      { type: "kiosk", x: 0.35, y: 0.92, scale: 1.04 },
       { type: "bench", x: 0.54, y: 0.88 },
-      { type: "bench", x: 0.8, y: 0.75, flipX: true },
-      { type: "bench", x: 0.2, y: 0.91 },
-      { type: "pine-tree", x: 0.12, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.22, y: 0.5, scale: 0.9 },
-      { type: "pine-tree", x: 0.78, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.89, y: 0.5, scale: 0.96 },
-      { type: "pine-tree", x: 0.07, y: 0.88, scale: 1.06 },
-      { type: "pine-tree", x: 0.92, y: 0.89, scale: 1.08 },
+      { type: "bench", x: 0.8, y: 0.74, flipX: true },
+      { type: "bench", x: 0.21, y: 0.92 },
+      { type: "pine-tree", x: 0.07, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.93, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.08, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.91, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.74, y: 0.93, scale: 1.02 },
     ],
   },
   // 5: Dual Clock Promenade with 2-Car Westbound
@@ -890,18 +854,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.36, carriages: 2, facing: "left" },
     objects: [
-      { type: "clock-tower", x: 0.23, y: 0.76, scale: 1.02 },
-      { type: "clock-tower", x: 0.77, y: 0.76, scale: 1.02 },
-      { type: "kiosk", x: 0.5, y: 0.73, scale: 1.02 },
-      { type: "bench", x: 0.37, y: 0.86 },
-      { type: "bench", x: 0.63, y: 0.86, flipX: true },
-      { type: "bench", x: 0.13, y: 0.88 },
-      { type: "bench", x: 0.87, y: 0.88, flipX: true },
-      { type: "pine-tree", x: 0.11, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.9, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.07, y: 0.71, scale: 1.0 },
-      { type: "pine-tree", x: 0.93, y: 0.71, scale: 1.0 },
-      { type: "pine-tree", x: 0.5, y: 0.93, scale: 1.04 },
+      { type: "clock-tower", x: 0.24, y: 0.87, scale: 1.0 },
+      { type: "clock-tower", x: 0.76, y: 0.87, scale: 1.0 },
+      { type: "kiosk", x: 0.5, y: 0.78, scale: 1.02 },
+      { type: "bench", x: 0.37, y: 0.83 },
+      { type: "bench", x: 0.63, y: 0.83, flipX: true },
+      { type: "bench", x: 0.14, y: 0.92 },
+      { type: "bench", x: 0.86, y: 0.92, flipX: true },
+      { type: "pine-tree", x: 0.07, y: 0.8, scale: 0.98 },
+      { type: "pine-tree", x: 0.93, y: 0.8, scale: 0.98 },
+      { type: "pine-tree", x: 0.37, y: 0.94, scale: 1.02 },
+      { type: "pine-tree", x: 0.63, y: 0.94, scale: 1.02 },
+      { type: "pine-tree", x: 0.5, y: 0.94, scale: 1.04 },
     ],
   },
   // 6: Heavy 3-Car Night Express Right
@@ -909,17 +873,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.84, carriages: 3, facing: "right" },
     objects: [
-      { type: "kiosk", x: 0.18, y: 0.73, scale: 1.0 },
-      { type: "kiosk", x: 0.53, y: 0.78, scale: 1.04 },
-      { type: "clock-tower", x: 0.77, y: 0.76, scale: 1.04 },
-      { type: "bench", x: 0.35, y: 0.75 },
-      { type: "bench", x: 0.32, y: 0.9, flipX: true },
-      { type: "bench", x: 0.69, y: 0.9 },
-      { type: "pine-tree", x: 0.09, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.07, y: 0.85, scale: 1.06 },
-      { type: "pine-tree", x: 0.92, y: 0.74, scale: 1.02 },
-      { type: "pine-tree", x: 0.9, y: 0.93, scale: 1.08 },
-      { type: "pine-tree", x: 0.18, y: 0.94, scale: 1.02 },
+      { type: "kiosk", x: 0.19, y: 0.78, scale: 1.0 },
+      { type: "kiosk", x: 0.53, y: 0.79, scale: 1.02 },
+      { type: "clock-tower", x: 0.76, y: 0.87, scale: 1.02 },
+      { type: "bench", x: 0.36, y: 0.74 },
+      { type: "bench", x: 0.33, y: 0.9, flipX: true },
+      { type: "bench", x: 0.66, y: 0.91 },
+      { type: "pine-tree", x: 0.08, y: 0.8, scale: 0.96 },
+      { type: "pine-tree", x: 0.92, y: 0.8, scale: 0.98 },
+      { type: "pine-tree", x: 0.1, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.9, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.21, y: 0.94, scale: 1.02 },
+      { type: "pine-tree", x: 0.48, y: 0.94, scale: 1.0 },
     ],
   },
   // 7: 3-Car Morning Express Left
@@ -927,17 +892,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.16, carriages: 3, facing: "left" },
     objects: [
-      { type: "clock-tower", x: 0.39, y: 0.74, scale: 1.02 },
-      { type: "kiosk", x: 0.66, y: 0.73, scale: 1.02 },
-      { type: "kiosk", x: 0.22, y: 0.83, scale: 1.05 },
-      { type: "bench", x: 0.52, y: 0.82 },
-      { type: "bench", x: 0.82, y: 0.83, flipX: true },
-      { type: "bench", x: 0.44, y: 0.93 },
-      { type: "pine-tree", x: 0.91, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.08, y: 0.72, scale: 1.0 },
-      { type: "pine-tree", x: 0.09, y: 0.93, scale: 1.08 },
-      { type: "pine-tree", x: 0.92, y: 0.71, scale: 1.0 },
-      { type: "pine-tree", x: 0.7, y: 0.93, scale: 1.06 },
+      { type: "clock-tower", x: 0.39, y: 0.86, scale: 1.0 },
+      { type: "kiosk", x: 0.66, y: 0.78, scale: 1.0 },
+      { type: "kiosk", x: 0.22, y: 0.82, scale: 1.02 },
+      { type: "bench", x: 0.52, y: 0.8 },
+      { type: "bench", x: 0.82, y: 0.81, flipX: true },
+      { type: "bench", x: 0.46, y: 0.93 },
+      { type: "pine-tree", x: 0.08, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.92, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.09, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.91, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.31, y: 0.94, scale: 1.02 },
+      { type: "pine-tree", x: 0.7, y: 0.94, scale: 1.04 },
     ],
   },
   // 8: Festive Cocoa Square + 1-Car Local
@@ -945,18 +911,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.38, carriages: 1, facing: "left" },
     objects: [
-      { type: "kiosk", x: 0.24, y: 0.74, scale: 1.02 },
-      { type: "kiosk", x: 0.5, y: 0.79, scale: 1.04 },
-      { type: "kiosk", x: 0.78, y: 0.74, scale: 1.02 },
-      { type: "clock-tower", x: 0.64, y: 0.72, scale: 1.0 },
-      { type: "bench", x: 0.36, y: 0.89 },
-      { type: "bench", x: 0.68, y: 0.89, flipX: true },
-      { type: "pine-tree", x: 0.11, y: 0.5, scale: 0.92 },
-      { type: "pine-tree", x: 0.21, y: 0.5, scale: 0.9 },
-      { type: "pine-tree", x: 0.79, y: 0.5, scale: 0.92 },
-      { type: "pine-tree", x: 0.9, y: 0.5, scale: 0.96 },
-      { type: "pine-tree", x: 0.08, y: 0.88, scale: 1.06 },
-      { type: "pine-tree", x: 0.92, y: 0.88, scale: 1.06 },
+      { type: "kiosk", x: 0.24, y: 0.78, scale: 1.0 },
+      { type: "kiosk", x: 0.5, y: 0.8, scale: 1.02 },
+      { type: "kiosk", x: 0.78, y: 0.78, scale: 1.0 },
+      { type: "clock-tower", x: 0.64, y: 0.86, scale: 1.0 },
+      { type: "bench", x: 0.37, y: 0.9 },
+      { type: "bench", x: 0.71, y: 0.92, flipX: true },
+      { type: "pine-tree", x: 0.07, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.93, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.09, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.91, y: 0.94, scale: 1.06 },
+      { type: "pine-tree", x: 0.23, y: 0.94, scale: 1.02 },
+      { type: "pine-tree", x: 0.81, y: 0.94, scale: 1.02 },
     ],
   },
   // 9: Snowbank Pines & 2-Car Express
@@ -964,18 +930,18 @@ const POLAR_STATION_LAYOUTS: MapLayoutTemplate[] = [
     ground: [],
     train: { locomotiveX: 0.64, carriages: 2, facing: "right" },
     objects: [
-      { type: "clock-tower", x: 0.49, y: 0.73, scale: 1.02 },
-      { type: "kiosk", x: 0.28, y: 0.78, scale: 1.04 },
-      { type: "kiosk", x: 0.74, y: 0.78, scale: 1.04 },
-      { type: "bench", x: 0.13, y: 0.86 },
-      { type: "bench", x: 0.5, y: 0.9 },
-      { type: "bench", x: 0.87, y: 0.86, flipX: true },
-      { type: "pine-tree", x: 0.1, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.87, y: 0.5, scale: 0.94 },
-      { type: "pine-tree", x: 0.08, y: 0.71, scale: 1.02 },
-      { type: "pine-tree", x: 0.92, y: 0.71, scale: 1.02 },
-      { type: "pine-tree", x: 0.37, y: 0.93, scale: 1.04 },
-      { type: "pine-tree", x: 0.63, y: 0.93, scale: 1.04 },
+      { type: "clock-tower", x: 0.49, y: 0.86, scale: 1.0 },
+      { type: "kiosk", x: 0.28, y: 0.78, scale: 1.02 },
+      { type: "kiosk", x: 0.74, y: 0.78, scale: 1.02 },
+      { type: "bench", x: 0.14, y: 0.86 },
+      { type: "bench", x: 0.5, y: 0.93 },
+      { type: "bench", x: 0.86, y: 0.86, flipX: true },
+      { type: "pine-tree", x: 0.07, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.93, y: 0.79, scale: 0.96 },
+      { type: "pine-tree", x: 0.09, y: 0.94, scale: 1.04 },
+      { type: "pine-tree", x: 0.91, y: 0.94, scale: 1.04 },
+      { type: "pine-tree", x: 0.37, y: 0.94, scale: 1.02 },
+      { type: "pine-tree", x: 0.63, y: 0.94, scale: 1.02 },
     ],
   },
 ];
@@ -1106,31 +1072,8 @@ function collectObjectLightPoints(
   return points;
 }
 
-function isOccludedByOpaqueObject(
-  dx: number,
-  dy: number,
-  objects: PlacedSceneObject[]
-): boolean {
-  for (const obj of objects) {
-    if (!obj.spec.opaque) continue;
-    const halfW = obj.width * 0.36;
-    const top = obj.bottomY - obj.height * 0.82;
-    const bottom = obj.bottomY - obj.height * 0.08;
-    if (
-      dx >= obj.x - halfW &&
-      dx <= obj.x + halfW &&
-      dy >= top &&
-      dy <= bottom
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function samplePlayableDecoyCoord(
   mapId: ProceduralMapId,
-  trainSpan: { minX: number; maxX: number } | null,
   rng: () => number
 ): { x: number; y: number } {
   if (mapId === "christmas-village") {
@@ -1153,36 +1096,21 @@ function samplePlayableDecoyCoord(
     };
   }
 
-  // polar-station: ~84% on plaza/platform & lower snowbanks, ~16% along snowy side margins
-  if (rng() < 0.84) {
-    return {
-      x: 0.035 + rng() * 0.93,
-      y: 0.555 + rng() * 0.395,
-    };
-  }
-
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const x = 0.04 + rng() * 0.92;
-    const y = 0.44 + rng() * 0.115;
-    if (trainSpan && x >= trainSpan.minX - 0.02 && x <= trainSpan.maxX + 0.02 && y < 0.525) {
-      continue;
-    }
-    return { x, y };
-  }
-
+  // polar-station: station platform and foreground snowbanks strictly below the track band [0.34..0.56]
   return {
-    x: 0.04 + rng() * 0.92,
-    y: 0.56 + rng() * 0.38,
+    x: 0.035 + rng() * 0.93,
+    y: 0.57 + rng() * 0.385,
   };
 }
 
 /**
  * Generates a deterministic layout, ground/scene object hierarchy,
- * 108 color-varied decoy sprites, and dynamic blackout light points.
+ * color-varied decoy sprites, and dynamic blackout light points.
  */
 export function generateScenePlan(
   mapId: ProceduralMapId,
-  mapSeed: number
+  mapSeed: number,
+  decoyCountPerProp: DecoyCountPerProp = GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP
 ): ScenePlan {
   const rng = mulberry32(mapSeed);
   const templates = LAYOUTS_BY_MAP[mapId];
@@ -1204,28 +1132,18 @@ export function generateScenePlan(
   }
 
   const sceneObjects: PlacedSceneObject[] = [];
-  let trainSpan: { minX: number; maxX: number } | null = null;
 
   if (template.train) {
     const trainJitterY = (rng() - 0.5) * 0.01;
     const trainObjs = buildTrainObjects(specs, template.train, trainJitterY);
-    for (const obj of trainObjs) {
-      sceneObjects.push(obj);
-      const left = obj.x - obj.width / 2;
-      const right = obj.x + obj.width / 2;
-      trainSpan = trainSpan
-        ? {
-            minX: Math.min(trainSpan.minX, left),
-            maxX: Math.max(trainSpan.maxX, right),
-          }
-        : { minX: left, maxX: right };
-    }
+    sceneObjects.push(...trainObjs);
   }
 
   for (const slot of template.objects) {
     const spec = specs[slot.type];
     if (!spec) continue;
 
+    // Never place non-train objects on the polar-station tracks [0.34..0.56].
     const minY =
       mapId === "christmas-village"
         ? 0.28
@@ -1233,9 +1151,13 @@ export function generateScenePlan(
           ? spec.id === "shelf"
             ? 0.295
             : 0.36
-          : slot.y >= 0.56
-            ? 0.58
-            : 0.46;
+          : spec.id === "clock-tower"
+            ? 0.84
+            : spec.id === "pine-tree"
+              ? 0.78
+              : spec.id === "kiosk"
+                ? 0.76
+                : 0.67;
 
     const maxY = spec.id === "shelf" ? 0.33 : 0.955;
     const baseJitterX = slot.jitterX ?? 0.04;
@@ -1286,10 +1208,11 @@ export function generateScenePlan(
     sceneObjects.push(chosen);
   }
 
-  // Generate 108 decoys: exactly 9 variations for each of the 12 props.
+  // Generate decoyCountPerProp variations for each of the 12 props (84 / 108 / 132 total).
+  const perProp = Math.min(DECOY_VARIATIONS_PER_PROP, Math.max(1, decoyCountPerProp));
   const decoySpecs: Array<{ propId: string; variantIndex: number }> = [];
   for (const prop of PROPS) {
-    for (let v = 0; v < DECOY_VARIATIONS_PER_PROP; v++) {
+    for (let v = 0; v < perProp; v++) {
       decoySpecs.push({ propId: prop.id, variantIndex: v });
     }
   }
@@ -1314,12 +1237,9 @@ export function generateScenePlan(
     let bestY = 0.6;
     let placed = false;
 
-    for (const minDist of [0.038, 0.03, 0.024, 0.016]) {
+    for (const minDist of [0.036, 0.028, 0.022, 0.015]) {
       for (let attempt = 0; attempt < 18; attempt++) {
-        const pt = samplePlayableDecoyCoord(mapId, trainSpan, rng);
-        if (isOccludedByOpaqueObject(pt.x, pt.y, sceneObjects)) {
-          continue;
-        }
+        const pt = samplePlayableDecoyCoord(mapId, rng);
         let tooClose = false;
         for (const existing of decoys) {
           const dist = Math.hypot(
@@ -1342,7 +1262,7 @@ export function generateScenePlan(
     }
 
     if (!placed) {
-      const pt = samplePlayableDecoyCoord(mapId, trainSpan, rng);
+      const pt = samplePlayableDecoyCoord(mapId, rng);
       bestX = pt.x;
       bestY = pt.y;
     }

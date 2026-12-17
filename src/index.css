@@ -106,15 +106,15 @@
 
 @keyframes taunt-stack-drift {
   0% {
-    transform: translate(-50%, -85%) translateY(4px);
+    transform: translate(-50%, -85%) translateY(2px);
     opacity: 1;
   }
   76% {
-    transform: translate(-50%, -85%) translateY(-16px);
+    transform: translate(-50%, -85%) translateY(-8px);
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, -85%) translateY(-26px);
+    transform: translate(-50%, -85%) translateY(-14px);
     opacity: 0;
   }
 }
@@ -262,11 +262,11 @@
 
 .taunt-ho-text {
   text-shadow:
-    -1.5px -1.5px 0 rgba(8, 22, 17, 0.96),
-    1.5px -1.5px 0 rgba(8, 22, 17, 0.96),
-    -1.5px 1.5px 0 rgba(8, 22, 17, 0.96),
-    1.5px 1.5px 0 rgba(8, 22, 17, 0.96),
-    0 3px 8px rgba(0, 0, 0, 0.85);
+    -1px -1px 0 rgba(8, 22, 17, 0.96),
+    1px -1px 0 rgba(8, 22, 17, 0.96),
+    -1px 1px 0 rgba(8, 22, 17, 0.96),
+    1px 1px 0 rgba(8, 22, 17, 0.96),
+    0 2px 5px rgba(0, 0, 0, 0.85);
 }
 
 .taunt-ho-1 {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GAME_CONSTANTS, type DecoyCountPerProp } from "../../shared/types";
 import {
   FALLBACK_LIGHT_POINTS,
   type MapDefinition,
@@ -6,7 +7,9 @@ import {
 } from "../data/maps";
 import { isProceduralMapId } from "../utils/mapLayouts";
 import {
+  getCachedLobbyPreview,
   getCachedProceduralMap,
+  renderLobbyPreview,
   renderProceduralMap,
   type ProceduralMapResult,
 } from "../utils/mapRenderer";
@@ -21,14 +24,15 @@ export interface ResolvedProceduralMap {
 
 export function useProceduralMap(
   map: MapDefinition,
-  mapSeed?: number
+  mapSeed?: number,
+  decoyCountPerProp: DecoyCountPerProp = GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP
 ): ResolvedProceduralMap {
   const isProcedural = Boolean(map.procedural && isProceduralMapId(map.id));
   const effectiveSeed = mapSeed ?? DEFAULT_MAP_SEED;
 
   const [rendered, setRendered] = useState<ProceduralMapResult | null>(() => {
     if (!isProcedural || !isProceduralMapId(map.id)) return null;
-    return getCachedProceduralMap(map.id, effectiveSeed);
+    return getCachedProceduralMap(map.id, effectiveSeed, decoyCountPerProp);
   });
 
   useEffect(() => {
@@ -37,7 +41,11 @@ export function useProceduralMap(
       return;
     }
 
-    const cached = getCachedProceduralMap(map.id, effectiveSeed);
+    const cached = getCachedProceduralMap(
+      map.id,
+      effectiveSeed,
+      decoyCountPerProp
+    );
     if (cached) {
       setRendered(cached);
       return;
@@ -46,7 +54,7 @@ export function useProceduralMap(
     let cancelled = false;
     setRendered(null);
 
-    renderProceduralMap(map.id, effectiveSeed)
+    renderProceduralMap(map.id, effectiveSeed, decoyCountPerProp)
       .then((res) => {
         if (!cancelled) {
           setRendered(res);
@@ -61,7 +69,7 @@ export function useProceduralMap(
     return () => {
       cancelled = true;
     };
-  }, [isProcedural, map.id, effectiveSeed]);
+  }, [isProcedural, map.id, effectiveSeed, decoyCountPerProp]);
 
   if (!isProcedural) {
     return {
@@ -77,4 +85,48 @@ export function useProceduralMap(
       rendered?.lightPoints ?? map.lightPoints ?? FALLBACK_LIGHT_POINTS,
     isGenerating: !rendered,
   };
+}
+
+export function useLobbyMapPreviews(
+  maps: MapDefinition[]
+): Record<string, string> {
+  const [previews, setPreviews] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const m of maps) {
+      if (m.procedural && isProceduralMapId(m.id)) {
+        const cached = getCachedLobbyPreview(m.id);
+        if (cached) {
+          initial[m.id] = cached;
+        }
+      }
+    }
+    return initial;
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    for (const m of maps) {
+      if (!m.procedural || !isProceduralMapId(m.id)) continue;
+      if (getCachedLobbyPreview(m.id)) continue;
+
+      renderLobbyPreview(m.id)
+        .then((url) => {
+          if (!cancelled) {
+            setPreviews((prev) =>
+              prev[m.id] === url ? prev : { ...prev, [m.id]: url }
+            );
+          }
+        })
+        .catch(() => {
+          // Keep static base thumbnail on failure.
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [maps]);
+
+  return previews;
 }

@@ -1,14 +1,19 @@
+import { GAME_CONSTANTS, type DecoyCountPerProp } from "../../shared/types";
 import type { MapLightPoint } from "../data/maps";
-import { getDecoySprites } from "./decoyGenerator";
+import { getDecoySprites, type DecoySprite } from "./decoyGenerator";
 import {
   generateScenePlan,
   type PlacedDecoy,
   type PlacedSceneObject,
   type ProceduralMapId,
+  type ScenePlan,
 } from "./mapLayouts";
 
 export const COMPOSITE_WIDTH = 1920;
 export const COMPOSITE_HEIGHT = 1080;
+export const PREVIEW_WIDTH = 480;
+export const PREVIEW_HEIGHT = 270;
+export const LOBBY_PREVIEW_SEED = 20261225;
 
 export interface ProceduralMapResult {
   key: string;
@@ -20,6 +25,9 @@ const imageLoadCache = new Map<string, Promise<HTMLImageElement>>();
 const renderedResultCache = new Map<string, ProceduralMapResult>();
 const pendingRenderCache = new Map<string, Promise<ProceduralMapResult>>();
 const MAX_CACHED_MAPS = 2;
+
+const lobbyPreviewCache = new Map<ProceduralMapId, string>();
+const pendingPreviewCache = new Map<ProceduralMapId, Promise<string>>();
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   const existing = imageLoadCache.get(url);
@@ -40,51 +48,18 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   return promise;
 }
 
-function drawGroundedShadow(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  bottomY: number,
-  width: number,
-  height: number,
-  alpha = 0.22
-): void {
-  ctx.save();
-  ctx.fillStyle = `rgba(6, 16, 22, ${alpha})`;
-  ctx.beginPath();
-  ctx.ellipse(
-    centerX,
-    bottomY - height * 0.03,
-    width * 0.44,
-    Math.max(4, height * 0.075),
-    0,
-    0,
-    Math.PI * 2
-  );
-  ctx.fill();
-  ctx.restore();
-}
-
 function drawSceneObject(
   ctx: CanvasRenderingContext2D,
   item: PlacedSceneObject,
-  img: HTMLImageElement
+  img: HTMLImageElement,
+  canvasWidth: number,
+  canvasHeight: number
 ): void {
-  const destW = item.width * COMPOSITE_WIDTH;
-  const destH = item.height * COMPOSITE_HEIGHT;
-  const centerX = item.x * COMPOSITE_WIDTH;
-  const bottomPx = item.bottomY * COMPOSITE_HEIGHT;
+  const destW = item.width * canvasWidth;
+  const destH = item.height * canvasHeight;
+  const centerX = item.x * canvasWidth;
+  const bottomPx = item.bottomY * canvasHeight;
   const topPx = bottomPx - destH;
-
-  if (item.spec.shadowWidthRatio) {
-    drawGroundedShadow(
-      ctx,
-      centerX,
-      bottomPx,
-      destW * item.spec.shadowWidthRatio,
-      destH,
-      item.spec.layer === "ground" ? 0.1 : 0.22
-    );
-  }
 
   const cropTopRatio = item.spec.cropTopRatio ?? 0;
   const sx = 0;
@@ -117,21 +92,14 @@ function drawSceneObject(
 function drawDecoySprite(
   ctx: CanvasRenderingContext2D,
   decoy: PlacedDecoy,
-  img: HTMLImageElement
+  img: HTMLImageElement,
+  canvasWidth: number,
+  canvasHeight: number
 ): void {
-  const destW = decoy.width * COMPOSITE_WIDTH;
-  const destH = decoy.height * COMPOSITE_HEIGHT;
-  const centerX = decoy.x * COMPOSITE_WIDTH;
-  const centerY = decoy.y * COMPOSITE_HEIGHT;
-
-  drawGroundedShadow(
-    ctx,
-    centerX,
-    centerY + destH * 0.44,
-    destW * 0.72,
-    destH * 0.55,
-    0.26
-  );
+  const destW = decoy.width * canvasWidth;
+  const destH = decoy.height * canvasHeight;
+  const centerX = decoy.x * canvasWidth;
+  const centerY = decoy.y * canvasHeight;
 
   ctx.save();
   ctx.translate(centerX, centerY);
@@ -145,7 +113,7 @@ function drawDecoySprite(
   ctx.restore();
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (webpBlob) => {
@@ -162,9 +130,88 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
         }, "image/png");
       },
       "image/webp",
-      0.92
+      quality
     );
   });
+}
+
+async function loadPlanAssets(plan: ScenePlan): Promise<{
+  assetMap: Map<string, HTMLImageElement>;
+  decoyMap: Map<string, DecoySprite[]>;
+}> {
+  const uniqueObjectUrls = Array.from(
+    new Set([
+      plan.baseImageUrl,
+      ...plan.groundObjects.map((o) => o.spec.imageUrl),
+      ...plan.sceneObjects.map((o) => o.spec.imageUrl),
+    ])
+  );
+
+  const [loadedImages, decoyMap] = await Promise.all([
+    Promise.all(
+      uniqueObjectUrls.map(async (url) => [url, await loadImage(url)] as const)
+    ),
+    getDecoySprites(),
+  ]);
+
+  return {
+    assetMap: new Map<string, HTMLImageElement>(loadedImages),
+    decoyMap,
+  };
+}
+
+/**
+ * Renders the 4 strict visual layers with zero artificial shadows:
+ * 1. Base illustration
+ * 2. Ground objects (ice rink / rugs)
+ * 3. Scene structures sorted by Y ascending
+ * 4. All decoy characters sorted by Y ascending, always above all structures
+ */
+function composeSceneToCanvas(
+  plan: ScenePlan,
+  assetMap: Map<string, HTMLImageElement>,
+  decoyMap: Map<string, DecoySprite[]>,
+  width: number,
+  height: number
+): HTMLCanvasElement {
+  const baseImg = assetMap.get(plan.baseImageUrl);
+  if (!baseImg) {
+    throw new Error(`Missing base image: ${plan.baseImageUrl}`);
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("2D canvas context unavailable");
+  }
+
+  // Layer 1: Base illustration
+  ctx.drawImage(baseImg, 0, 0, width, height);
+
+  // Layer 2: Ground layer
+  for (const ground of plan.groundObjects) {
+    const img = assetMap.get(ground.spec.imageUrl);
+    if (img) drawSceneObject(ctx, ground, img, width, height);
+  }
+
+  // Layer 3: Structural scene objects (Y-sorted among themselves)
+  const sortedObjects = [...plan.sceneObjects].sort((a, b) => a.sortY - b.sortY);
+  for (const obj of sortedObjects) {
+    const img = assetMap.get(obj.spec.imageUrl);
+    if (img) drawSceneObject(ctx, obj, img, width, height);
+  }
+
+  // Layer 4: All decoy sprites (Y-sorted among themselves, always above all objects)
+  const sortedDecoys = [...plan.decoys].sort((a, b) => a.sortY - b.sortY);
+  for (const decoy of sortedDecoys) {
+    const variants = decoyMap.get(decoy.propId);
+    const sprite = variants?.[decoy.variantIndex];
+    if (sprite) drawDecoySprite(ctx, decoy, sprite.image, width, height);
+  }
+
+  return canvas;
 }
 
 function cacheRenderedResult(
@@ -183,22 +230,32 @@ function cacheRenderedResult(
   }
 }
 
+function makeCacheKey(
+  mapId: ProceduralMapId,
+  mapSeed: number,
+  decoyCountPerProp: DecoyCountPerProp
+): string {
+  return `${mapId}:${mapSeed}:${decoyCountPerProp}`;
+}
+
 export function getCachedProceduralMap(
   mapId: ProceduralMapId,
-  mapSeed: number
+  mapSeed: number,
+  decoyCountPerProp: DecoyCountPerProp = GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP
 ): ProceduralMapResult | null {
-  return renderedResultCache.get(`${mapId}:${mapSeed}`) ?? null;
+  return renderedResultCache.get(makeCacheKey(mapId, mapSeed, decoyCountPerProp)) ?? null;
 }
 
 /**
  * Composes a deterministic 1920x1080 map canvas from the base illustration,
- * ground layers, Y-sorted structural objects, and 108 SVG decoys.
+ * ground layers, Y-sorted structural objects, and SVG decoys.
  */
 export async function renderProceduralMap(
   mapId: ProceduralMapId,
-  mapSeed: number
+  mapSeed: number,
+  decoyCountPerProp: DecoyCountPerProp = GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP
 ): Promise<ProceduralMapResult> {
-  const key = `${mapId}:${mapSeed}`;
+  const key = makeCacheKey(mapId, mapSeed, decoyCountPerProp);
   const cached = renderedResultCache.get(key);
   if (cached) {
     return cached;
@@ -210,74 +267,16 @@ export async function renderProceduralMap(
   }
 
   const work = (async (): Promise<ProceduralMapResult> => {
-    const plan = generateScenePlan(mapId, mapSeed);
-
-    const uniqueObjectUrls = Array.from(
-      new Set([
-        plan.baseImageUrl,
-        ...plan.groundObjects.map((o) => o.spec.imageUrl),
-        ...plan.sceneObjects.map((o) => o.spec.imageUrl),
-      ])
+    const plan = generateScenePlan(mapId, mapSeed, decoyCountPerProp);
+    const { assetMap, decoyMap } = await loadPlanAssets(plan);
+    const canvas = composeSceneToCanvas(
+      plan,
+      assetMap,
+      decoyMap,
+      COMPOSITE_WIDTH,
+      COMPOSITE_HEIGHT
     );
-
-    const [loadedImages, decoyMap] = await Promise.all([
-      Promise.all(
-        uniqueObjectUrls.map(async (url) => [url, await loadImage(url)] as const)
-      ),
-      getDecoySprites(),
-    ]);
-
-    const assetMap = new Map<string, HTMLImageElement>(loadedImages);
-    const baseImg = assetMap.get(plan.baseImageUrl);
-    if (!baseImg) {
-      throw new Error(`Missing base image: ${plan.baseImageUrl}`);
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = COMPOSITE_WIDTH;
-    canvas.height = COMPOSITE_HEIGHT;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("2D canvas context unavailable");
-    }
-
-    // 1. Base illustration
-    ctx.drawImage(baseImg, 0, 0, COMPOSITE_WIDTH, COMPOSITE_HEIGHT);
-
-    // 2. Ground layer objects (ice rink, workshop rugs)
-    for (const ground of plan.groundObjects) {
-      const img = assetMap.get(ground.spec.imageUrl);
-      if (img) drawSceneObject(ctx, ground, img);
-    }
-
-    // 3. Y-Sorted structural objects and 108 decoys for 2.5D depth
-    type DrawEntry =
-      | { kind: "object"; sortY: number; item: PlacedSceneObject }
-      | { kind: "decoy"; sortY: number; item: PlacedDecoy };
-
-    const drawList: DrawEntry[] = [
-      ...plan.sceneObjects.map(
-        (item): DrawEntry => ({ kind: "object", sortY: item.sortY, item })
-      ),
-      ...plan.decoys.map(
-        (item): DrawEntry => ({ kind: "decoy", sortY: item.sortY, item })
-      ),
-    ];
-
-    drawList.sort((a, b) => a.sortY - b.sortY);
-
-    for (const entry of drawList) {
-      if (entry.kind === "object") {
-        const img = assetMap.get(entry.item.spec.imageUrl);
-        if (img) drawSceneObject(ctx, entry.item, img);
-      } else {
-        const variants = decoyMap.get(entry.item.propId);
-        const sprite = variants?.[entry.item.variantIndex];
-        if (sprite) drawDecoySprite(ctx, entry.item, sprite.image);
-      }
-    }
-
-    const blob = await canvasToBlob(canvas);
+    const blob = await canvasToBlob(canvas, 0.92);
     const objectUrl = URL.createObjectURL(blob);
     const result: ProceduralMapResult = {
       key,
@@ -294,5 +293,44 @@ export async function renderProceduralMap(
     return await work;
   } finally {
     pendingRenderCache.delete(key);
+  }
+}
+
+export function getCachedLobbyPreview(mapId: ProceduralMapId): string | null {
+  return lobbyPreviewCache.get(mapId) ?? null;
+}
+
+/**
+ * Generates and caches a lightweight 480x270 showcase thumbnail populated
+ * with objects and 108 decoys for the Lobby map selector.
+ */
+export async function renderLobbyPreview(mapId: ProceduralMapId): Promise<string> {
+  const cached = lobbyPreviewCache.get(mapId);
+  if (cached) return cached;
+
+  const inflight = pendingPreviewCache.get(mapId);
+  if (inflight) return inflight;
+
+  const work = (async (): Promise<string> => {
+    const plan = generateScenePlan(mapId, LOBBY_PREVIEW_SEED, 9);
+    const { assetMap, decoyMap } = await loadPlanAssets(plan);
+    const canvas = composeSceneToCanvas(
+      plan,
+      assetMap,
+      decoyMap,
+      PREVIEW_WIDTH,
+      PREVIEW_HEIGHT
+    );
+    const blob = await canvasToBlob(canvas, 0.84);
+    const objectUrl = URL.createObjectURL(blob);
+    lobbyPreviewCache.set(mapId, objectUrl);
+    return objectUrl;
+  })();
+
+  pendingPreviewCache.set(mapId, work);
+  try {
+    return await work;
+  } finally {
+    pendingPreviewCache.delete(mapId);
   }
 }

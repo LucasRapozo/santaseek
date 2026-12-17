@@ -11,17 +11,20 @@ import {
   Play,
   Plus,
   Shuffle,
+  Sparkles,
   Users,
   WifiOff,
 } from "lucide-react";
 import {
   GAME_CONSTANTS,
+  type DecoyCountPerProp,
   type RoomSettings,
   type RoomStateSnapshot,
   type SeekerMode,
 } from "../../shared/types";
 import { MAPS } from "../data/maps";
 import { PROPS, getPropById } from "../data/props";
+import { useLobbyMapPreviews } from "../hooks/useProceduralMap";
 import { useI18n } from "../i18n/I18nContext";
 import { buildInviteUrl } from "../utils/roomCode";
 
@@ -38,6 +41,7 @@ const SEEKING_DURATIONS = [60, 90, 120, 180];
 const ROUND_PRESETS: Array<number | null> = [null, 3, 5, 10];
 const SEEKER_LIVES_OPTIONS: Array<number | null> = [1, 2, 3, 4, 5, null];
 const BLACKOUT_OPTIONS = [0, 10, 15, 20, 30];
+const DECOY_DENSITY_OPTIONS: DecoyCountPerProp[] = [7, 9, 11];
 
 export function LobbyScreen({
   roomState,
@@ -48,6 +52,7 @@ export function LobbyScreen({
 }: LobbyScreenProps) {
   const { locale, t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const mapPreviews = useLobbyMapPreviews(MAPS);
 
   const me = roomState.players.find((p) => p.id === playerId);
   const isHost = me?.isHost ?? false;
@@ -322,7 +327,7 @@ export function LobbyScreen({
                         } ${!isHost ? "cursor-default" : ""}`}
                       >
                         <img
-                          src={map.imageUrl}
+                          src={mapPreviews[map.id] ?? map.imageUrl}
                           alt={map.name[locale]}
                           className="h-16 w-24 shrink-0 rounded-lg border border-snow-50/15 object-cover"
                         />
@@ -596,6 +601,39 @@ export function LobbyScreen({
                         } disabled:cursor-default`}
                       >
                         {sec === 0 ? t("lobby.blackoutOff") : `${sec}s`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Decoy Density */}
+              <div>
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-snow-50/70 uppercase">
+                  <Sparkles className="h-3.5 w-3.5 text-gold-300" />
+                  <span>{t("lobby.decoyDensity")}</span>
+                </span>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {DECOY_DENSITY_OPTIONS.map((count) => {
+                    const active = roomState.settings.decoyCountPerProp === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() =>
+                          onUpdateSettings({ decoyCountPerProp: count })
+                        }
+                        className={`rounded-xl border px-2 py-2 text-xs font-bold whitespace-nowrap transition ${
+                          active
+                            ? "border-gold-400 bg-gold-400/20 text-gold-300"
+                            : "border-snow-50/10 bg-pine-950/55 text-snow-50/75 hover:border-snow-50/25"
+                        } disabled:cursor-default`}
+                      >
+                        {t("lobby.decoyOption", {
+                          perProp: count,
+                          total: count * PROPS.length,
+                        })}
                       </button>
                     );
                   })}

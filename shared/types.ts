@@ -13,6 +13,7 @@ export const GAME_CONSTANTS = {
   DEFAULT_PROP_ID: "santa-cat",
   DEFAULT_MAP_ID: "christmas-village",
   DEFAULT_MAP_ASPECT_RATIO: 16 / 9,
+  DEFAULT_DECOYS_PER_PROP: 9 as DecoyCountPerProp,
   DEFAULT_SEEKER_LIVES: 3,
   MIN_SEEKER_LIVES: 1,
   MAX_SEEKER_LIVES: 5,
@@ -44,6 +45,8 @@ export type JoinIntent = "create" | "join";
 
 export type SeekerMode = "sequential" | "random";
 
+export type DecoyCountPerProp = 7 | 9 | 11;
+
 export interface RoomSettings {
   mapId: string;
   mapAspectRatio: number;
@@ -53,6 +56,7 @@ export interface RoomSettings {
   maxRounds: number | null;
   seekerLives: number | null;
   blackoutSeconds: number;
+  decoyCountPerProp: DecoyCountPerProp;
 }
 
 export interface PlayerPublic {

@@ -145,6 +145,7 @@ export function RoundResultsPhase({
           <InteractiveMap
             map={map}
             mapSeed={roomState.mapSeed}
+            decoyCountPerProp={roomState.settings.decoyCountPerProp}
             placements={renderPlacements}
             enableFullscreen
             fullscreenOverlay={resultsFullscreenOverlay}

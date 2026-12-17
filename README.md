@@ -8,7 +8,7 @@ A cada rodada, um jogador assume o papel de **Caçador (Seeker)** enquanto os de
 
 ## Principais Funcionalidades
 
-- **Mapas Procedurais por Seed & 108 Sósias Vetoriais (`mapSeed`):** **3 cenários `16:9` (`1920x1080`)** — *Vila Natalina Movimentada*, *Oficina do Papai Noel* e *Estação do Expresso Polar* — compostos em `<canvas>` offscreen a partir de 10 layouts estruturais por mapa, Y-Sorting 2.5D, iluminação dinâmica (`lightPoints`) e **108 sósias SVG** (`9` paletas alternativas para cada um dos `12` props jogáveis).
+- **Mapas Procedurais por Seed & Sósias Vetoriais (`mapSeed`):** **3 cenários `16:9` (`1920x1080`)** — *Vila Natalina Movimentada*, *Oficina do Papai Noel* e *Estação do Expresso Polar* — compostos em `<canvas>` offscreen a partir de 10 layouts estruturais por mapa, Y-Sorting 2.5D (com personagens sempre acima das estruturas do cenário), iluminação dinâmica (`lightPoints`) e densidade configurável no Lobby (**7, 9 ou 11 sósias SVG** por prop jogável — `84`, `108` ou `132` no total).
 - **Multiplayer em Tempo Real (2–20+ jogadores):** Salas com código curto (`NOEL42`), bloqueio de salas inexistentes, botão para copiar o código ou link de convite (`?room=NOEL42`), modo **Tela Cheia** durante a partida e zero dependência de login ou banco de dados.
 - **Servidor Autoritativo em Cloudflare Durable Objects (`partyserver`):** Estado isolado por sala com filtragem por jogador (bloqueio total na fase `HIDING` e anonimização dos props na fase `SEEKING`), detecção de acerto e cooldown de `1s` validados no servidor.
 - **Vidas do Caçador & Recuperação (`seekerLives`):** Configurável no Lobby (`1` a `5`, padrão `3`, ou `∞`). Cliques errados consomem `1` vida (encerrando a rodada ao chegar a `0`), enquanto cada **5 acertos** na rodada recuperam `+1` vida até o máximo configurado.
@@ -208,9 +208,7 @@ santaseek/
 │   ├── maps/
 │   │   ├── bases/             # Fundos base 16:9 (village, workshop, polar-station)
 │   │   └── objects/           # Sprites modulares recortados por cenário
-│   └── props/                 # 12 props natalinos em SVG vetorial (base para 108 sósias)
-├── scripts/
-│   └── generate-maps.mjs      # Gerador determinístico dos mapas SVG iniciais
+│   └── props/                 # 12 props natalinos em SVG vetorial (base para até 132 sósias)
 ├── src/
 │   ├── components/            # Telas e overlays (Home, Lobby, InteractiveMap, Hiding, Seeking, Results, MusicPopover, FloatingReactions)
 │   ├── data/                  # Catálogo extensível de mapas (maps.ts) e props (props.ts)

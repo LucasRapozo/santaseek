@@ -112,6 +112,7 @@ export class SantaSeekServer extends Server<Env> {
       maxRounds: null,
       seekerLives: GAME_CONSTANTS.DEFAULT_SEEKER_LIVES,
       blackoutSeconds: GAME_CONSTANTS.DEFAULT_BLACKOUT_SECONDS,
+      decoyCountPerProp: GAME_CONSTANTS.DEFAULT_DECOYS_PER_PROP,
     };
   }
 
@@ -470,6 +471,13 @@ export class SantaSeekServer extends Server<Env> {
       this.settings.blackoutSeconds = Math.round(
         clamp(patch.blackoutSeconds, 0, GAME_CONSTANTS.MAX_BLACKOUT_SECONDS)
       );
+    }
+    if (
+      patch.decoyCountPerProp === 7 ||
+      patch.decoyCountPerProp === 9 ||
+      patch.decoyCountPerProp === 11
+    ) {
+      this.settings.decoyCountPerProp = patch.decoyCountPerProp;
     }
 
     this.broadcastState();

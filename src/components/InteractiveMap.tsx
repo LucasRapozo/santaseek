@@ -18,7 +18,11 @@ import {
   Snowflake,
   X,
 } from "lucide-react";
-import { GAME_CONSTANTS, type ActiveBlizzard } from "../../shared/types";
+import {
+  GAME_CONSTANTS,
+  type ActiveBlizzard,
+  type DecoyCountPerProp,
+} from "../../shared/types";
 import { FALLBACK_LIGHT_POINTS, type MapDefinition } from "../data/maps";
 import { getPropById } from "../data/props";
 import { useProceduralMap } from "../hooks/useProceduralMap";
@@ -49,6 +53,7 @@ export interface RenderPlacement {
 interface InteractiveMapProps {
   map: MapDefinition;
   mapSeed?: number;
+  decoyCountPerProp?: DecoyCountPerProp;
   placements: RenderPlacement[];
   pings?: SeekPingItem[];
   blizzards?: ActiveBlizzard[];
@@ -121,6 +126,7 @@ const BLIZZARD_CLOUD_PUFFS = [
 export function InteractiveMap({
   map,
   mapSeed,
+  decoyCountPerProp,
   placements,
   pings = [],
   blizzards = [],
@@ -135,7 +141,7 @@ export function InteractiveMap({
 }: InteractiveMapProps) {
   const { locale, t } = useI18n();
   const { imageUrl: resolvedMapUrl, lightPoints: dynamicLightPoints } =
-    useProceduralMap(map, mapSeed);
+    useProceduralMap(map, mapSeed, decoyCountPerProp);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageWrapperRef = useRef<HTMLDivElement | null>(null);
   const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
@@ -152,6 +158,7 @@ export function InteractiveMap({
     width: 800,
     height: Math.round(800 / map.aspectRatio),
   });
+  const propPx = Math.max(10, stageSize.width * GAME_CONSTANTS.PROP_WIDTH_RATIO);
   const [scale, setScale] = useState(1);
   const [flashPos, setFlashPos] = useState<{ x: number; y: number }>({
     x: 0.5,
@@ -645,7 +652,7 @@ export function InteractiveMap({
                     </div>
                   ))}
 
-                  {/* Localized Blizzards (Organic Multi-Cloud Cluster) */}
+                  {/* Localized Blizzards (Opaque Snow Cloud for Seeker, Translucent for Spectators) */}
                   {blizzards.map((b) => (
                     <div
                       key={b.id}
@@ -657,17 +664,15 @@ export function InteractiveMap({
                         transform: "translate(-50%, -50%)",
                       }}
                       className={`pointer-events-none absolute z-30 ${
-                        isSeekerView ? "opacity-100" : "opacity-50"
+                        isSeekerView ? "opacity-100" : "opacity-45"
                       }`}
                     >
                       {isSeekerView && (
                         <div
-                          className="absolute inset-[12%] rounded-full backdrop-blur-[5px]"
+                          className="pointer-events-none absolute inset-[2%] rounded-full"
                           style={{
-                            maskImage:
-                              "radial-gradient(circle, black 45%, transparent 80%)",
-                            WebkitMaskImage:
-                              "radial-gradient(circle, black 45%, transparent 80%)",
+                            background:
+                              "radial-gradient(circle, rgba(244, 250, 255, 1) 0%, rgba(226, 243, 255, 1) 68%, rgba(206, 234, 254, 0.96) 84%, rgba(186, 230, 253, 0) 100%)",
                           }}
                         />
                       )}
@@ -680,8 +685,8 @@ export function InteractiveMap({
                             draggable={false}
                             className={`blizzard-vortex-cw pointer-events-none select-none absolute -inset-[4%] h-[108%] w-[108%] object-contain ${
                               isSeekerView
-                                ? "opacity-95 drop-shadow-[0_4px_14px_rgba(186,230,253,0.45)]"
-                                : "opacity-70"
+                                ? "opacity-100 drop-shadow-[0_4px_14px_rgba(186,230,253,0.45)]"
+                                : "opacity-75"
                             }`}
                           />
                           <img
@@ -689,7 +694,7 @@ export function InteractiveMap({
                             alt=""
                             draggable={false}
                             className={`blizzard-vortex-ccw pointer-events-none select-none absolute inset-[4%] h-[92%] w-[92%] object-contain ${
-                              isSeekerView ? "opacity-90" : "opacity-65"
+                              isSeekerView ? "opacity-95" : "opacity-65"
                             }`}
                           />
                           <img
@@ -718,7 +723,7 @@ export function InteractiveMap({
                               style={{
                                 animationDelay: puff.delay,
                                 background: isSeekerView
-                                  ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,0.97) 0%, rgba(224,242,254,0.92) 55%, rgba(186,230,253,0.45) 82%, transparent 100%)"
+                                  ? "radial-gradient(circle at 42% 38%, rgba(255,255,255,1) 0%, rgba(224,242,254,0.98) 60%, rgba(186,230,253,0.65) 85%, transparent 100%)"
                                   : "radial-gradient(circle at 42% 38%, rgba(240,249,255,0.68) 0%, rgba(186,230,253,0.42) 60%, transparent 100%)",
                               }}
                               className={`h-full w-full rounded-full ${
@@ -760,13 +765,22 @@ export function InteractiveMap({
                       }}
                       className="taunt-stack-wrapper pointer-events-none select-none absolute z-[45] flex flex-col-reverse items-center"
                     >
-                      <span className="taunt-ho-text taunt-ho-1 whitespace-nowrap font-display text-[11px] leading-none font-black tracking-wide text-crimson-400 sm:text-xs">
+                      <span
+                        style={{ fontSize: `${Math.round(propPx * 0.34)}px` }}
+                        className="taunt-ho-text taunt-ho-1 whitespace-nowrap font-display leading-[0.88] font-black tracking-wide text-crimson-400"
+                      >
                         HO!
                       </span>
-                      <span className="taunt-ho-text taunt-ho-2 -mb-0.5 whitespace-nowrap font-display text-sm leading-none font-black tracking-wide text-gold-300 sm:text-base">
+                      <span
+                        style={{ fontSize: `${Math.round(propPx * 0.44)}px` }}
+                        className="taunt-ho-text taunt-ho-2 -mb-[1px] whitespace-nowrap font-display leading-[0.88] font-black tracking-wide text-gold-300"
+                      >
                         HO!
                       </span>
-                      <span className="taunt-ho-text taunt-ho-3 -mb-0.5 whitespace-nowrap font-display text-base leading-none font-black tracking-wide text-crimson-400 sm:text-xl">
+                      <span
+                        style={{ fontSize: `${Math.round(propPx * 0.56)}px` }}
+                        className="taunt-ho-text taunt-ho-3 -mb-[1px] whitespace-nowrap font-display leading-[0.88] font-black tracking-wide text-crimson-400"
+                      >
                         HO!
                       </span>
                     </div>

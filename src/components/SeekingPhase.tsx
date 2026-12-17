@@ -632,6 +632,7 @@ export function SeekingPhase({
         <InteractiveMap
           map={map}
           mapSeed={roomState.mapSeed}
+          decoyCountPerProp={roomState.settings.decoyCountPerProp}
           placements={renderPlacements}
           pings={recentPings}
           blizzards={roomState.activeBlizzards}
